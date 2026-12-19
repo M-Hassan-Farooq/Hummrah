@@ -1,42 +1,64 @@
 import 'package:flutter/material.dart';
-import '../theme/app_theme.dart';
-import '../widgets/custom_text_field.dart';
-import '../widgets/primary_button.dart';
+import '../../models/signup_data.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/custom_text_field.dart';
+import '../../widgets/primary_button.dart';
+import '../../widgets/step_progress_bar.dart';
 
-/// Signup screen with full registration form validation (front-end only).
-class SignupScreen extends StatefulWidget {
-  const SignupScreen({super.key});
+/// Step 1 of 4: Basic account information.
+class SignupAccountScreen extends StatefulWidget {
+  const SignupAccountScreen({
+    super.key,
+    required this.signupData,
+  });
+
+  final SignupData signupData;
 
   @override
-  State<SignupScreen> createState() => _SignupScreenState();
+  State<SignupAccountScreen> createState() => _SignupAccountScreenState();
 }
 
-class _SignupScreenState extends State<SignupScreen> {
+class _SignupAccountScreenState extends State<SignupAccountScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
+  late final TextEditingController _nameController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _passwordController;
+  late final TextEditingController _confirmPasswordController;
 
-  bool _acceptedTerms = false;
+  late bool _acceptedTerms;
   bool _showTermsError = false;
 
   static final _emailRegex = RegExp(
     r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
   );
 
-  // Matches Pakistani mobile numbers: 03XXXXXXXXX, +923XXXXXXXXX, or 923XXXXXXXXX
-  static final _pkPhoneRegex = RegExp(r'^(?:\+92|92|0)3\d{9}$');
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.signupData.fullName);
+    _emailController = TextEditingController(text: widget.signupData.email);
+    _passwordController =
+        TextEditingController(text: widget.signupData.password);
+    _confirmPasswordController =
+        TextEditingController(text: widget.signupData.confirmPassword);
+    _acceptedTerms = widget.signupData.acceptedTerms;
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
-    _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  void _saveToData() {
+    widget.signupData.fullName = _nameController.text.trim();
+    widget.signupData.email = _emailController.text.trim();
+    widget.signupData.password = _passwordController.text;
+    widget.signupData.confirmPassword = _confirmPasswordController.text;
+    widget.signupData.acceptedTerms = _acceptedTerms;
   }
 
   String? _validateName(String? value) {
@@ -57,18 +79,6 @@ class _SignupScreenState extends State<SignupScreen> {
     }
     if (!_emailRegex.hasMatch(trimmed)) {
       return 'Please enter a valid email address';
-    }
-    return null;
-  }
-
-  String? _validatePhone(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) {
-      return 'Please enter your phone number';
-    }
-    final normalizedPhone = trimmed.replaceAll(RegExp(r'[\s-]'), '');
-    if (!_pkPhoneRegex.hasMatch(normalizedPhone)) {
-      return 'Enter a valid Pakistani number (e.g. 0300 1234567)';
     }
     return null;
   }
@@ -95,7 +105,7 @@ class _SignupScreenState extends State<SignupScreen> {
     return null;
   }
 
-  void _handleSignUp() {
+  void _handleNext() {
     FocusScope.of(context).unfocus();
     final isFormValid = _formKey.currentState?.validate() ?? false;
 
@@ -104,7 +114,12 @@ class _SignupScreenState extends State<SignupScreen> {
     });
 
     if (isFormValid && _acceptedTerms) {
-      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+      _saveToData();
+      Navigator.pushNamed(
+        context,
+        '/signup/phone',
+        arguments: widget.signupData,
+      );
     }
   }
 
@@ -117,6 +132,7 @@ class _SignupScreenState extends State<SignupScreen> {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () {
+            _saveToData();
             if (Navigator.canPop(context)) {
               Navigator.pop(context);
             } else {
@@ -142,6 +158,8 @@ class _SignupScreenState extends State<SignupScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const StepProgressBar(currentStep: 1),
+                    const SizedBox(height: 24),
                     Text(
                       'Create Account',
                       style: textTheme.headlineMedium,
@@ -149,7 +167,10 @@ class _SignupScreenState extends State<SignupScreen> {
                     const SizedBox(height: 8),
                     Text(
                       'Join ${AppTheme.appName} and start sharing rides.',
-                      style: textTheme.bodyMedium?.copyWith(fontSize: 15),
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontSize: 15,
+                        color: AppColors.textHint,
+                      ),
                     ),
                     const SizedBox(height: 28),
 
@@ -178,18 +199,6 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Phone Number
-                    CustomTextField(
-                      controller: _phoneController,
-                      label: 'Phone Number',
-                      hint: '0300 1234567',
-                      prefixIcon: Icons.phone_outlined,
-                      keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.next,
-                      validator: _validatePhone,
-                    ),
-                    const SizedBox(height: 16),
-
                     // Password
                     CustomTextField(
                       controller: _passwordController,
@@ -211,7 +220,7 @@ class _SignupScreenState extends State<SignupScreen> {
                       isPassword: true,
                       textInputAction: TextInputAction.done,
                       validator: _validateConfirmPassword,
-                      onFieldSubmitted: (_) => _handleSignUp(),
+                      onFieldSubmitted: (_) => _handleNext(),
                     ),
                     const SizedBox(height: 16),
 
@@ -272,10 +281,10 @@ class _SignupScreenState extends State<SignupScreen> {
                       ),
                     const SizedBox(height: 24),
 
-                    // Sign Up button
+                    // Next button
                     PrimaryButton(
-                      text: 'Sign Up',
-                      onPressed: _handleSignUp,
+                      text: 'Next',
+                      onPressed: _handleNext,
                     ),
                     const SizedBox(height: 20),
 

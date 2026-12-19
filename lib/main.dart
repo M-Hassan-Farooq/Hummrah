@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'models/signup_data.dart';
 import 'screens/home_placeholder.dart';
 import 'screens/login_screen.dart';
-import 'screens/signup_screen.dart';
+import 'screens/signup/signup_account_screen.dart';
+import 'screens/signup/signup_cnic_screen.dart';
+import 'screens/signup/signup_license_screen.dart';
+import 'screens/signup/signup_phone_otp_screen.dart';
+import 'screens/signup/signup_success_screen.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -22,8 +27,43 @@ class RideShareApp extends StatelessWidget {
       routes: {
         '/': (context) => const SplashScreen(),
         '/login': (context) => const LoginScreen(),
-        '/signup': (context) => const SignupScreen(),
         '/home': (context) => const HomePlaceholder(),
+      },
+      onGenerateRoute: (settings) {
+        final signupData = settings.arguments is SignupData
+            ? settings.arguments! as SignupData
+            : SignupData();
+
+        switch (settings.name) {
+          case '/signup':
+          case '/signup/account':
+            return MaterialPageRoute<void>(
+              builder: (_) => SignupAccountScreen(signupData: signupData),
+              settings: settings,
+            );
+          case '/signup/phone':
+            return MaterialPageRoute<void>(
+              builder: (_) => SignupPhoneOtpScreen(signupData: signupData),
+              settings: settings,
+            );
+          case '/signup/cnic':
+            return MaterialPageRoute<void>(
+              builder: (_) => SignupCnicScreen(signupData: signupData),
+              settings: settings,
+            );
+          case '/signup/license':
+            return MaterialPageRoute<void>(
+              builder: (_) => SignupLicenseScreen(signupData: signupData),
+              settings: settings,
+            );
+          case '/signup/success':
+            return MaterialPageRoute<void>(
+              builder: (_) => SignupSuccessScreen(signupData: signupData),
+              settings: settings,
+            );
+          default:
+            return null;
+        }
       },
     );
   }

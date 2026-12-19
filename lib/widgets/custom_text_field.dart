@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Reusable rounded text input field with optional password visibility toggle.
 class CustomTextField extends StatefulWidget {
@@ -8,11 +9,16 @@ class CustomTextField extends StatefulWidget {
     required this.label,
     required this.hint,
     this.prefixIcon,
+    this.prefixText,
     this.keyboardType = TextInputType.text,
     this.textInputAction = TextInputAction.next,
     this.textCapitalization = TextCapitalization.none,
     this.isPassword = false,
+    this.enabled = true,
+    this.maxLength,
+    this.inputFormatters,
     this.validator,
+    this.onChanged,
     this.onFieldSubmitted,
   });
 
@@ -20,11 +26,16 @@ class CustomTextField extends StatefulWidget {
   final String label;
   final String hint;
   final IconData? prefixIcon;
+  final String? prefixText;
   final TextInputType keyboardType;
   final TextInputAction textInputAction;
   final TextCapitalization textCapitalization;
   final bool isPassword;
+  final bool enabled;
+  final int? maxLength;
+  final List<TextInputFormatter>? inputFormatters;
   final String? Function(String?)? validator;
+  final void Function(String)? onChanged;
   final void Function(String)? onFieldSubmitted;
 
   @override
@@ -42,13 +53,19 @@ class _CustomTextFieldState extends State<CustomTextField> {
       textInputAction: widget.textInputAction,
       textCapitalization: widget.textCapitalization,
       obscureText: widget.isPassword && _obscureText,
+      enabled: widget.enabled,
+      maxLength: widget.maxLength,
+      inputFormatters: widget.inputFormatters,
       validator: widget.validator,
+      onChanged: widget.onChanged,
       onFieldSubmitted: widget.onFieldSubmitted,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       decoration: InputDecoration(
         labelText: widget.label,
         hintText: widget.hint,
+        counterText: widget.maxLength != null ? '' : null,
         prefixIcon: widget.prefixIcon != null ? Icon(widget.prefixIcon) : null,
+        prefixText: widget.prefixText,
         suffixIcon: widget.isPassword
             ? IconButton(
                 onPressed: () {
