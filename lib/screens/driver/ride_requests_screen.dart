@@ -6,6 +6,7 @@ import '../../models/ride_request.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/status_chip.dart';
+import '../profile/public_profile_screen.dart';
 
 /// Driver screen to review and accept/reject passenger requests for a ride.
 class RideRequestsScreen extends StatelessWidget {
@@ -196,58 +197,72 @@ class _RequestCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: AppColors.primary,
-                child: Text(
-                  passenger.name.isNotEmpty
-                      ? passenger.name[0].toUpperCase()
-                      : '?',
-                  style: const TextStyle(
-                    color: AppColors.onPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => PublicProfileScreen(
+                    userId: passenger.id,
+                    fallbackUser: passenger,
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      passenger.name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
+              );
+            },
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.primary,
+                  child: Text(
+                    passenger.name.isNotEmpty
+                        ? passenger.name[0].toUpperCase()
+                        : '?',
+                    style: const TextStyle(
+                      color: AppColors.onPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          size: 16,
-                          color: AppColors.primary,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${passenger.rating.toStringAsFixed(1)} · ${passenger.completedRides} rides',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textHint,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              _buildStatusChip(),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        passenger.name,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${passenger.rating.toStringAsFixed(1)} · ${passenger.completedRides} rides',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textHint,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                _buildStatusChip(),
+              ],
+            ),
           ),
           if (request.pickupNote.isNotEmpty) ...[
             const SizedBox(height: 12),

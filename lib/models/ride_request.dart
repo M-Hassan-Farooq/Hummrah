@@ -17,6 +17,8 @@ class RideRequest {
     this.pickupNote = '',
     this.status = RequestStatus.pending,
     required this.createdAt,
+    this.pickupPin,
+    this.isPickedUp = false,
   });
 
   final String id;
@@ -25,4 +27,6 @@ class RideRequest {
   final String pickupNote;
   RequestStatus status;
   final DateTime createdAt;
+  String? pickupPin;
+  bool isPickedUp;
 }

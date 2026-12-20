@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import '../models/ride.dart';
 import '../models/ride_request.dart';
@@ -11,22 +12,49 @@ class RideRepository extends ChangeNotifier {
         _rides = MockData.initialRides(),
         _requests = MockData.initialRequests();
 
-  final User _currentUser;
-  final List<Ride> _rides;
-  final List<RideRequest> _requests;
+  User _currentUser;
+  List<Ride> _rides;
+  List<RideRequest> _requests;
   int _nextId = 100;
+  final Random _random = Random();
 
-  // Optional hooks wired by MultiProvider to sync chat and notifications.
+  // Optional hooks wired by MultiProvider to sync chat, notifications, and blocks.
   void Function(Ride ride)? onRidePosted;
   void Function(Ride ride, RideRequest request)? onRequestCreated;
   void Function(Ride ride, RideRequest request)? onRequestAccepted;
   void Function(Ride ride, RideRequest request)? onRequestRejected;
+  void Function(Ride ride)? onRideEnded;
+  bool Function(String userId)? isUserBlocked;
 
   User get currentUser => _currentUser;
 
+  /// Syncs updated profile details for the logged-in user.
+  void updateCurrentUser(User user) {
+    _currentUser = user;
+    for (var i = 0; i < _rides.length; i++) {
+      final ride = _rides[i];
+      if (ride.driver.id == user.id) {
+        _rides[i] = Ride(
+          id: ride.id,
+          driver: user,
+          from: ride.from,
+          to: ride.to,
+          dateTime: ride.dateTime,
+          totalSeats: ride.totalSeats,
+          seatsLeft: ride.seatsLeft,
+          pricePerSeat: ride.pricePerSeat,
+          notes: ride.notes,
+          status: ride.status,
+          womenOnly: ride.womenOnly,
+        );
+      }
+    }
+    notifyListeners();
+  }
+
   List<Ride> get allRides => List.unmodifiable(_rides);
 
-  /// Rides posted by the currently logged-in user (newest first).
+  /// Rides posted by the currently logged-in user.
   List<Ride> get myPostedRides {
     final list = _rides
         .where((ride) => ride.driver.id == _currentUser.id)
@@ -35,7 +63,46 @@ class RideRepository extends ChangeNotifier {
     return list;
   }
 
-  /// Rides the current user posted OR has an accepted booking on.
+  /// Completed or cancelled rides where the current user was the driver.
+  List<Ride> get myPastDriverRides {
+    final list = _rides
+        .where((ride) =>
+            ride.driver.id == _currentUser.id &&
+            (ride.status == RideStatus.completed ||
+                ride.status == RideStatus.cancelled))
+        .toList()
+      ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
+    return list;
+  }
+
+  /// Completed or cancelled rides where the current user had an accepted booking.
+  List<Ride> get myPastPassengerRides {
+    final acceptedRideIds = _requests
+        .where((req) =>
+            req.passenger.id == _currentUser.id &&
+            req.status == RequestStatus.accepted)
+        .map((req) => req.rideId)
+        .toSet();
+
+    final list = _rides
+        .where((ride) =>
+            acceptedRideIds.contains(ride.id) &&
+            (ride.status == RideStatus.completed ||
+                ride.status == RideStatus.cancelled))
+        .toList()
+      ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
+    return list;
+  }
+
+  int get ridesOfferedCount => myPostedRides.length;
+
+  int get ridesTakenCount => _requests
+      .where((req) =>
+          req.passenger.id == _currentUser.id &&
+          req.status == RequestStatus.accepted)
+      .length;
+
+  /// Rides the current user posted OR has an accepted booking on (upcoming or active).
   List<Ride> get myUpcomingRides {
     final acceptedRideIds = _requests
         .where((req) =>
@@ -46,7 +113,8 @@ class RideRepository extends ChangeNotifier {
 
     final list = _rides
         .where((ride) =>
-            ride.status == RideStatus.upcoming &&
+            (ride.status == RideStatus.upcoming ||
+                ride.status == RideStatus.active) &&
             (ride.driver.id == _currentUser.id ||
                 acceptedRideIds.contains(ride.id)))
         .toList()
@@ -74,17 +142,30 @@ class RideRepository extends ChangeNotifier {
     return null;
   }
 
-  /// All requests submitted for a specific ride (driver view).
+  /// All requests submitted for a specific ride (driver view), excluding blocked users.
   List<RideRequest> requestsForRide(String rideId) {
-    final list = _requests.where((req) => req.rideId == rideId).toList()
+    final list = _requests
+        .where((req) =>
+            req.rideId == rideId && !(isUserBlocked?.call(req.passenger.id) ?? false))
+        .toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list;
+  }
+
+  /// Accepted passenger requests for a ride.
+  List<RideRequest> acceptedRequestsForRide(String rideId) {
+    return _requests
+        .where((req) =>
+            req.rideId == rideId && req.status == RequestStatus.accepted)
+        .toList();
   }
 
   int pendingRequestCount(String rideId) {
     return _requests
         .where((req) =>
-            req.rideId == rideId && req.status == RequestStatus.pending)
+            req.rideId == rideId &&
+            req.status == RequestStatus.pending &&
+            !(isUserBlocked?.call(req.passenger.id) ?? false))
         .length;
   }
 
@@ -152,17 +233,21 @@ class RideRepository extends ChangeNotifier {
     return myRequestForRide(rideId) != null;
   }
 
-  /// Search rides by optional origin, destination, and date.
+  /// Search rides by optional origin, destination, date, and women-only filter.
+  /// Blocked drivers are automatically excluded.
   List<Ride> searchRides({
     String from = '',
     String to = '',
     DateTime? date,
+    bool womenOnly = false,
   }) {
     final fromQuery = from.trim().toLowerCase();
     final toQuery = to.trim().toLowerCase();
 
     final list = _rides.where((ride) {
       if (ride.status != RideStatus.upcoming) return false;
+      if (isUserBlocked?.call(ride.driver.id) ?? false) return false;
+      if (womenOnly && !ride.womenOnly) return false;
       final matchesFrom =
           fromQuery.isEmpty || ride.from.toLowerCase().contains(fromQuery);
       final matchesTo =
@@ -186,6 +271,7 @@ class RideRepository extends ChangeNotifier {
     required int totalSeats,
     required int pricePerSeat,
     String notes = '',
+    bool womenOnly = false,
   }) {
     final ride = Ride(
       id: 'ride_${_nextId++}',
@@ -198,6 +284,7 @@ class RideRepository extends ChangeNotifier {
       pricePerSeat: pricePerSeat,
       notes: notes.trim(),
       status: RideStatus.upcoming,
+      womenOnly: womenOnly,
     );
     _rides.insert(0, ride);
     onRidePosted?.call(ride);
@@ -209,6 +296,9 @@ class RideRepository extends ChangeNotifier {
   String? requestToJoin(String rideId, {String pickupNote = ''}) {
     final ride = getRideById(rideId);
     if (ride == null) return 'Ride not found.';
+    if (isUserBlocked?.call(ride.driver.id) ?? false) {
+      return 'You cannot request a ride from a blocked user.';
+    }
     if (isUserDriver(ride)) return 'You cannot request your own ride.';
     if (hasUserRequestedRide(rideId)) {
       return 'You have already requested this ride.';
@@ -229,12 +319,15 @@ class RideRepository extends ChangeNotifier {
     return null;
   }
 
-  /// Driver accepts a pending request and decreases seatsLeft by 1.
+  /// Driver accepts a pending request, decreases seatsLeft by 1, and generates a 4-digit PIN.
   String? acceptRequest(String requestId) {
     final request = _findRequest(requestId);
     if (request == null) return 'Request not found.';
     if (request.status != RequestStatus.pending) {
       return 'Request is no longer pending.';
+    }
+    if (isUserBlocked?.call(request.passenger.id) ?? false) {
+      return 'This user is blocked.';
     }
 
     final ride = getRideById(request.rideId);
@@ -242,6 +335,7 @@ class RideRepository extends ChangeNotifier {
     if (ride.isFull) return 'No seats left on this ride.';
 
     request.status = RequestStatus.accepted;
+    request.pickupPin = (1000 + _random.nextInt(9000)).toString();
     ride.seatsLeft -= 1;
     onRequestAccepted?.call(ride, request);
     notifyListeners();
@@ -276,6 +370,54 @@ class RideRepository extends ChangeNotifier {
     request.status = RequestStatus.cancelled;
     notifyListeners();
     return null;
+  }
+
+  /// Driver starts an upcoming ride (switches status to active).
+  String? startRide(String rideId) {
+    final ride = getRideById(rideId);
+    if (ride == null) return 'Ride not found.';
+    if (!isUserDriver(ride)) return 'Only the driver can start this ride.';
+    if (ride.status != RideStatus.upcoming) return 'Ride cannot be started.';
+
+    ride.status = RideStatus.active;
+    notifyListeners();
+    return null;
+  }
+
+  /// Driver confirms passenger pickup using the passenger's 4-digit PIN.
+  String? verifyPickupPin(String requestId, String enteredPin) {
+    final request = _findRequest(requestId);
+    if (request == null) return 'Booking not found.';
+    if (request.status != RequestStatus.accepted) {
+      return 'Only accepted passengers have a pickup PIN.';
+    }
+    if (request.pickupPin == null || request.pickupPin != enteredPin.trim()) {
+      return 'Incorrect PIN. Please ask the passenger for their 4-digit PIN.';
+    }
+    request.isPickedUp = true;
+    notifyListeners();
+    return null;
+  }
+
+  /// Driver ends an active/upcoming ride, marks it completed, and fires hooks.
+  String? endRide(String rideId) {
+    final ride = getRideById(rideId);
+    if (ride == null) return 'Ride not found.';
+    if (!isUserDriver(ride)) return 'Only the driver can end this ride.';
+    if (ride.status == RideStatus.completed) return 'Ride already completed.';
+
+    ride.status = RideStatus.completed;
+    onRideEnded?.call(ride);
+    notifyListeners();
+    return null;
+  }
+
+  /// Clears in-memory rides & requests on logout / account deletion.
+  void resetState() {
+    _currentUser = MockData.currentUser;
+    _rides = MockData.initialRides();
+    _requests = MockData.initialRequests();
+    notifyListeners();
   }
 
   RideRequest? _findRequest(String requestId) {

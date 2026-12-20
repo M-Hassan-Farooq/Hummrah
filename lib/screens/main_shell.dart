@@ -8,7 +8,7 @@ import 'driver/offer_ride_screen.dart';
 import 'home/home_screen.dart';
 import 'messages/chat_list_screen.dart';
 import 'passenger/find_ride_screen.dart';
-import 'placeholders/coming_soon_screen.dart';
+import 'profile/my_profile_screen.dart';
 
 /// Main app shell with a 5-tab bottom navigation bar.
 /// Uses [IndexedStack] so each tab keeps its state when switching.
@@ -49,12 +49,7 @@ class _MainShellState extends State<MainShell> {
       const FindRideScreen(),
       const OfferRideScreen(),
       const ChatListScreen(),
-      const ComingSoonScreen(
-        title: 'Profile',
-        icon: Icons.person_outline_rounded,
-        subtitle:
-            'Account settings, ratings, and vehicle details are coming soon.',
-      ),
+      const MyProfileScreen(),
     ];
 
     return Scaffold(

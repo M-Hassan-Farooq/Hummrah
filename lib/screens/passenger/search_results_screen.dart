@@ -14,11 +14,13 @@ class SearchResultsScreen extends StatelessWidget {
     required this.from,
     required this.to,
     this.date,
+    this.womenOnly = false,
   });
 
   final String from;
   final String to;
   final DateTime? date;
+  final bool womenOnly;
 
   String _buildSummary() {
     final parts = <String>[];
@@ -38,7 +40,12 @@ class SearchResultsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = context.watch<RideRepository>();
-    final results = repo.searchRides(from: from, to: to, date: date);
+    final results = repo.searchRides(
+      from: from,
+      to: to,
+      date: date,
+      womenOnly: womenOnly,
+    );
 
     return Scaffold(
       appBar: AppBar(

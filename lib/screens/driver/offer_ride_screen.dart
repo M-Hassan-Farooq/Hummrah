@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../data/mock_data.dart';
+import '../../data/profile_repository.dart';
 import '../../data/ride_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/custom_text_field.dart';
@@ -29,6 +30,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
   int _seats = 3;
   bool _showDateError = false;
   bool _showTimeError = false;
+  bool _womenOnly = false;
 
   @override
   void dispose() {
@@ -98,6 +100,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
           totalSeats: _seats,
           pricePerSeat: price,
           notes: _notesController.text.trim(),
+          womenOnly: _womenOnly,
         );
 
     // Reset form for the next ride post
@@ -112,6 +115,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
       _seats = 3;
       _showDateError = false;
       _showTimeError = false;
+      _womenOnly = false;
     });
 
     ScaffoldMessenger.of(context)
@@ -345,6 +349,27 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                         alignLabelWithHint: true,
                       ),
                     ),
+                    if (context.watch<ProfileRepository>().isFemale) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.softSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.borderRadius),
+                          border: Border.all(color: AppColors.accent),
+                        ),
+                        child: SwitchListTile(
+                          title: const Text('Women-only ride'),
+                          subtitle: const Text(
+                            'Only female passengers can see and join this ride.',
+                          ),
+                          value: _womenOnly,
+                          activeThumbColor: AppColors.primary,
+                          onChanged: (value) =>
+                              setState(() => _womenOnly = value),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 24),
 
                     PrimaryButton(

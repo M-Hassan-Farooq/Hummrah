@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../data/mock_data.dart';
+import '../../data/profile_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/primary_button.dart';
@@ -18,6 +20,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
   final _fromController = TextEditingController();
   final _toController = TextEditingController();
   DateTime? _selectedDate;
+  bool _womenOnly = false;
 
   @override
   void dispose() {
@@ -43,6 +46,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
 
   void _handleSearch() {
     FocusScope.of(context).unfocus();
+    final profileRepo = context.read<ProfileRepository>();
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -50,6 +54,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
           from: _fromController.text.trim(),
           to: _toController.text.trim(),
           date: _selectedDate,
+          womenOnly: _womenOnly || profileRepo.womenOnlyFilter,
         ),
       ),
     );
@@ -58,6 +63,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final profileRepo = context.watch<ProfileRepository>();
 
     return Scaffold(
       appBar: AppBar(
@@ -162,6 +168,27 @@ class _FindRideScreenState extends State<FindRideScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
+
+                  if (profileRepo.isFemale) ...[
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.softSurface,
+                        borderRadius:
+                            BorderRadius.circular(AppTheme.borderRadius),
+                        border: Border.all(color: AppColors.accent),
+                      ),
+                      child: SwitchListTile(
+                        title: const Text('Women-only rides'),
+                        value: _womenOnly || profileRepo.womenOnlyFilter,
+                        activeThumbColor: AppColors.primary,
+                        onChanged: (value) {
+                          setState(() => _womenOnly = value);
+                          profileRepo.setWomenOnlyFilter(value);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
 
                   PrimaryButton(
                     text: 'Search Rides',

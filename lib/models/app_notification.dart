@@ -5,6 +5,7 @@ enum NotificationType {
   requestRejected,
   newMessage,
   rideReminder,
+  rateRide,
 }
 
 /// Represents a single in-app notification for the current user.

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../data/profile_repository.dart';
 import '../../models/signup_data.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/primary_button.dart';
@@ -120,6 +122,11 @@ class _SignupSuccessScreenState extends State<SignupSuccessScreen>
                   PrimaryButton(
                     text: 'Continue',
                     onPressed: () {
+                      final hasCnic = widget.signupData.cnicNumber.isNotEmpty ||
+                          widget.signupData.cnicFrontPath != null;
+                      if (hasCnic) {
+                        context.read<ProfileRepository>().setVerified(true);
+                      }
                       Navigator.pushNamedAndRemoveUntil(
                         context,
                         '/home',

@@ -10,6 +10,7 @@ import '../driver/ride_requests_screen.dart';
 import '../messages/ride_chat_screen.dart';
 import '../passenger/my_bookings_screen.dart';
 import '../passenger/ride_details_screen.dart';
+import '../profile/ride_history_screen.dart';
 
 /// Displays in-app notifications grouped by Today and Earlier.
 class NotificationsScreen extends StatelessWidget {
@@ -61,6 +62,13 @@ class NotificationsScreen extends StatelessWidget {
             ),
           );
         }
+      case NotificationType.rateRide:
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => const RideHistoryScreen(),
+          ),
+        );
     }
   }
 

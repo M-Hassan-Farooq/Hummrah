@@ -214,9 +214,26 @@ class RideCard extends StatelessWidget {
                       const Spacer(),
                     if (showStatusChip) ...[
                       const SizedBox(width: 8),
-                      ride.status == RideStatus.upcoming
-                          ? StatusChip.upcoming()
-                          : StatusChip.completed(),
+                      if (ride.status == RideStatus.upcoming)
+                        StatusChip.upcoming()
+                      else if (ride.status == RideStatus.active)
+                        const StatusChip(
+                          label: 'Active',
+                          backgroundColor: AppColors.primary,
+                          textColor: AppColors.onPrimary,
+                        )
+                      else if (ride.status == RideStatus.completed)
+                        StatusChip.completed()
+                      else
+                        StatusChip.cancelled(),
+                    ],
+                    if (ride.womenOnly) ...[
+                      const SizedBox(width: 6),
+                      const StatusChip(
+                        label: 'Women-only',
+                        backgroundColor: AppColors.background,
+                        textColor: AppColors.secondary,
+                      ),
                     ],
                     if (pendingCount > 0) ...[
                       const SizedBox(width: 8),

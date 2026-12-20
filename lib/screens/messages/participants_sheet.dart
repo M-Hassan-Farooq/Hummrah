@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/user.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/status_chip.dart';
+import '../profile/public_profile_screen.dart';
 
 /// Bottom sheet displaying everyone in a ride's group chat.
 class ParticipantsSheet extends StatelessWidget {
@@ -87,15 +88,32 @@ class ParticipantsSheet extends StatelessWidget {
                   final isDriver = user.id == driverId;
                   final isMe = user.id == currentUserId;
 
-                  return Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.softSurface,
+                  return Material(
+                    color: AppColors.softSurface,
+                    borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                    child: InkWell(
                       borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-                      border: Border.all(color: AppColors.accent),
-                    ),
-                    child: Row(
-                      children: [
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => PublicProfileScreen(
+                              userId: user.id,
+                              fallbackUser: user,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.borderRadius),
+                          border: Border.all(color: AppColors.accent),
+                        ),
+                        child: Row(
+                          children: [
                         CircleAvatar(
                           radius: 20,
                           backgroundColor:
@@ -152,7 +170,9 @@ class ParticipantsSheet extends StatelessWidget {
                           ),
                       ],
                     ),
-                  );
+                  ),
+                ),
+              );
                 },
               ),
             ),

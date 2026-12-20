@@ -27,6 +27,8 @@ class NotificationTile extends StatelessWidget {
         return Icons.chat_bubble_rounded;
       case NotificationType.rideReminder:
         return Icons.alarm_rounded;
+      case NotificationType.rateRide:
+        return Icons.star_rounded;
     }
   }
 
@@ -42,6 +44,8 @@ class NotificationTile extends StatelessWidget {
         return AppColors.secondary.withValues(alpha: 0.18);
       case NotificationType.rideReminder:
         return AppColors.accent.withValues(alpha: 0.45);
+      case NotificationType.rateRide:
+        return AppColors.primary.withValues(alpha: 0.16);
     }
   }
 
@@ -57,6 +61,8 @@ class NotificationTile extends StatelessWidget {
         return AppColors.secondary;
       case NotificationType.rideReminder:
         return AppColors.textPrimary;
+      case NotificationType.rateRide:
+        return AppColors.primary;
     }
   }
 
