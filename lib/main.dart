@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'data/chat_repository.dart';
+import 'data/notification_repository.dart';
 import 'data/ride_repository.dart';
+import 'models/app_notification.dart';
 import 'models/signup_data.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
@@ -21,8 +24,77 @@ class RideShareApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => RideRepository(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => NotificationRepository()),
+        ChangeNotifierProvider(create: (_) => ChatRepository()),
+        ChangeNotifierProxyProvider2<NotificationRepository, ChatRepository,
+            RideRepository>(
+          create: (_) => RideRepository(),
+          update: (_, notificationRepo, chatRepo, rideRepo) {
+            final repo = rideRepo ?? RideRepository();
+
+            chatRepo.onIncomingMessage = ({
+              required String rideId,
+              required String senderName,
+              required String messageText,
+            }) {
+              notificationRepo.addNotification(
+                type: NotificationType.newMessage,
+                title: 'New message from $senderName',
+                body: messageText,
+                rideId: rideId,
+              );
+            };
+
+            repo.onRidePosted = (ride) {
+              chatRepo.ensureChatForRide(ride.id, driverId: ride.driver.id);
+              chatRepo.addSystemMessage(
+                rideId: ride.id,
+                text: 'Ride posted',
+              );
+            };
+
+            repo.onRequestCreated = (ride, request) {
+              notificationRepo.addNotification(
+                type: NotificationType.requestReceived,
+                title: 'New ride request',
+                body:
+                    '${request.passenger.name} requested a seat on ${ride.from} to ${ride.to}.',
+                rideId: ride.id,
+              );
+            };
+
+            repo.onRequestAccepted = (ride, request) {
+              notificationRepo.addNotification(
+                type: NotificationType.requestAccepted,
+                title: 'Request accepted',
+                body:
+                    '${request.passenger.name}\'s request for ${ride.from} to ${ride.to} was accepted.',
+                rideId: ride.id,
+              );
+              chatRepo.addParticipantToChat(
+                rideId: ride.id,
+                driverId: ride.driver.id,
+                participantId: request.passenger.id,
+                systemText: "${request.passenger.name}'s request was accepted",
+              );
+            };
+
+            repo.onRequestRejected = (ride, request) {
+              notificationRepo.addNotification(
+                type: NotificationType.requestRejected,
+                title: 'Request rejected',
+                body:
+                    '${request.passenger.name}\'s request for ${ride.from} to ${ride.to} was rejected.',
+                rideId: ride.id,
+              );
+            };
+
+            return repo;
+          },
+        ),
+      ],
       child: MaterialApp(
         title: AppTheme.appName,
         debugShowCheckedModeBanner: false,

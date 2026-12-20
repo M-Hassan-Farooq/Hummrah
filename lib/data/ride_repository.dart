@@ -16,6 +16,12 @@ class RideRepository extends ChangeNotifier {
   final List<RideRequest> _requests;
   int _nextId = 100;
 
+  // Optional hooks wired by MultiProvider to sync chat and notifications.
+  void Function(Ride ride)? onRidePosted;
+  void Function(Ride ride, RideRequest request)? onRequestCreated;
+  void Function(Ride ride, RideRequest request)? onRequestAccepted;
+  void Function(Ride ride, RideRequest request)? onRequestRejected;
+
   User get currentUser => _currentUser;
 
   List<Ride> get allRides => List.unmodifiable(_rides);
@@ -96,6 +102,52 @@ class RideRepository extends ChangeNotifier {
 
   bool isUserDriver(Ride ride) => ride.driver.id == _currentUser.id;
 
+  /// True only if the current user is the driver OR has an ACCEPTED booking.
+  bool canUserAccessChat(String rideId) {
+    final ride = getRideById(rideId);
+    if (ride == null) return false;
+    if (isUserDriver(ride)) return true;
+    return _requests.any(
+      (req) =>
+          req.rideId == rideId &&
+          req.passenger.id == _currentUser.id &&
+          req.status == RequestStatus.accepted,
+    );
+  }
+
+  /// Rides whose group chat the current user is allowed to see and open.
+  List<Ride> get accessibleChatRides {
+    return _rides.where((ride) => canUserAccessChat(ride.id)).toList();
+  }
+
+  /// Driver plus all accepted passengers for [rideId].
+  List<User> participantsForRide(String rideId) {
+    final ride = getRideById(rideId);
+    if (ride == null) return const [];
+    final participants = <User>[ride.driver];
+    final seenIds = <String>{ride.driver.id};
+    for (final req in _requests) {
+      if (req.rideId == rideId &&
+          req.status == RequestStatus.accepted &&
+          seenIds.add(req.passenger.id)) {
+        participants.add(req.passenger);
+      }
+    }
+    return participants;
+  }
+
+  /// Looks up a user by ID across known rides, requests, and current user.
+  User? getUserById(String userId) {
+    if (_currentUser.id == userId) return _currentUser;
+    for (final ride in _rides) {
+      if (ride.driver.id == userId) return ride.driver;
+    }
+    for (final req in _requests) {
+      if (req.passenger.id == userId) return req.passenger;
+    }
+    return null;
+  }
+
   bool hasUserRequestedRide(String rideId) {
     return myRequestForRide(rideId) != null;
   }
@@ -148,6 +200,7 @@ class RideRepository extends ChangeNotifier {
       status: RideStatus.upcoming,
     );
     _rides.insert(0, ride);
+    onRidePosted?.call(ride);
     notifyListeners();
     return ride;
   }
@@ -171,6 +224,7 @@ class RideRepository extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
     _requests.insert(0, request);
+    onRequestCreated?.call(ride, request);
     notifyListeners();
     return null;
   }
@@ -189,6 +243,7 @@ class RideRepository extends ChangeNotifier {
 
     request.status = RequestStatus.accepted;
     ride.seatsLeft -= 1;
+    onRequestAccepted?.call(ride, request);
     notifyListeners();
     return null;
   }
@@ -202,6 +257,10 @@ class RideRepository extends ChangeNotifier {
     }
 
     request.status = RequestStatus.rejected;
+    final ride = getRideById(request.rideId);
+    if (ride != null) {
+      onRequestRejected?.call(ride, request);
+    }
     notifyListeners();
     return null;
   }

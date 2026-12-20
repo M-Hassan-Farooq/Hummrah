@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../data/chat_repository.dart';
+import '../data/ride_repository.dart';
 import '../theme/app_theme.dart';
+import '../widgets/unread_badge.dart';
 import 'driver/offer_ride_screen.dart';
 import 'home/home_screen.dart';
+import 'messages/chat_list_screen.dart';
 import 'passenger/find_ride_screen.dart';
 import 'placeholders/coming_soon_screen.dart';
 
@@ -33,16 +38,17 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final rideRepo = context.watch<RideRepository>();
+    final chatRepo = context.watch<ChatRepository>();
+    final totalUnread = chatRepo.totalUnreadCountForRides(
+      rideRepo.accessibleChatRides.map((r) => r.id),
+    );
+
     final screens = [
       HomeScreen(onSelectTab: _selectTab),
       const FindRideScreen(),
       const OfferRideScreen(),
-      const ComingSoonScreen(
-        title: 'Messages',
-        icon: Icons.chat_bubble_outline_rounded,
-        subtitle:
-            'In-app chat between drivers and passengers is coming soon.',
-      ),
+      const ChatListScreen(),
       const ComingSoonScreen(
         title: 'Profile',
         icon: Icons.person_outline_rounded,
@@ -67,34 +73,66 @@ class _MainShellState extends State<MainShell> {
         unselectedFontSize: 11,
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
         elevation: 8,
-        items: const [
-          BottomNavigationBarItem(
+        items: [
+          const BottomNavigationBarItem(
             icon: Icon(Icons.home_outlined),
             activeIcon: Icon(Icons.home_rounded),
             label: 'Home',
           ),
-          BottomNavigationBarItem(
+          const BottomNavigationBarItem(
             icon: Icon(Icons.search_rounded),
             activeIcon: Icon(Icons.saved_search_rounded),
             label: 'Find a Ride',
           ),
-          BottomNavigationBarItem(
+          const BottomNavigationBarItem(
             icon: Icon(Icons.add_circle_outline_rounded),
             activeIcon: Icon(Icons.add_circle_rounded),
             label: 'Offer a Ride',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_outline_rounded),
-            activeIcon: Icon(Icons.chat_bubble_rounded),
+            icon: _MessagesTabIcon(
+              icon: Icons.chat_bubble_outline_rounded,
+              unreadCount: totalUnread,
+            ),
+            activeIcon: _MessagesTabIcon(
+              icon: Icons.chat_bubble_rounded,
+              unreadCount: totalUnread,
+            ),
             label: 'Messages',
           ),
-          BottomNavigationBarItem(
+          const BottomNavigationBarItem(
             icon: Icon(Icons.person_outline_rounded),
             activeIcon: Icon(Icons.person_rounded),
             label: 'Profile',
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MessagesTabIcon extends StatelessWidget {
+  const _MessagesTabIcon({
+    required this.icon,
+    required this.unreadCount,
+  });
+
+  final IconData icon;
+  final int unreadCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon),
+        if (unreadCount > 0)
+          Positioned(
+            right: -10,
+            top: -5,
+            child: UnreadBadge(count: unreadCount),
+          ),
+      ],
     );
   }
 }

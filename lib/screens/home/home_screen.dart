@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../data/notification_repository.dart';
 import '../../data/ride_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/ride_card.dart';
 import '../../widgets/status_chip.dart';
+import '../../widgets/unread_badge.dart';
 import '../driver/my_rides_screen.dart';
 import '../driver/ride_requests_screen.dart';
+import '../notifications/notifications_screen.dart';
 import '../passenger/my_bookings_screen.dart';
 import '../passenger/ride_details_screen.dart';
 
@@ -23,6 +26,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final repo = context.watch<RideRepository>();
+    final notificationRepo = context.watch<NotificationRepository>();
     final upcomingRides = repo.myUpcomingRides;
     final userName = repo.currentUser.name.split(' ').first;
 
@@ -55,6 +59,34 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                IconButton(
+                  tooltip: 'Notifications',
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const NotificationsScreen(),
+                      ),
+                    );
+                  },
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(
+                        Icons.notifications_outlined,
+                        color: AppColors.primary,
+                        size: 26,
+                      ),
+                      if (notificationRepo.hasUnread)
+                        const Positioned(
+                          right: -1,
+                          top: -1,
+                          child: UnreadDot(size: 10),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
                 CircleAvatar(
                   radius: 24,
                   backgroundColor: AppColors.primary,
