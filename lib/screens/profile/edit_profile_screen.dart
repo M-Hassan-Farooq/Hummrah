@@ -1,11 +1,17 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../data/profile_repository.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/dismiss_keyboard.dart';
+import '../../widgets/permission_helper.dart';
 import '../../widgets/primary_button.dart';
 
 /// Edit current user's profile information and profile photo.
@@ -24,8 +30,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _emailController;
   late final TextEditingController _phoneController;
   late final TextEditingController _bioController;
+  final _nameFocus = FocusNode();
+  final _emailFocus = FocusNode();
+  final _phoneFocus = FocusNode();
+  final _bioFocus = FocusNode();
   late String _gender;
+  late String _initialSnapshot;
   String? _photoPath;
+  bool _isSaving = false;
 
   static const List<String> _genders = [
     'Male',
@@ -43,7 +55,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _bioController = TextEditingController(text: user.bio);
     _gender = _genders.contains(user.gender) ? user.gender : _genders.last;
     _photoPath = user.photoPath;
+    _initialSnapshot = _currentSnapshot();
   }
+
+  String _currentSnapshot() =>
+      '${_nameController.text}|${_emailController.text}|${_phoneController.text}|$_gender|${_bioController.text}|$_photoPath';
+
+  bool get _isDirty => _currentSnapshot() != _initialSnapshot;
 
   @override
   void dispose() {
@@ -51,7 +69,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _bioController.dispose();
+    _nameFocus.dispose();
+    _emailFocus.dispose();
+    _phoneFocus.dispose();
+    _bioFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleBack() async {
+    if (_isDirty) {
+      final discard = await ConfirmDialog.confirmDiscard(context);
+      if (!discard || !mounted) return;
+    }
+    Navigator.pop(context);
   }
 
   Future<void> _pickPhoto() async {
@@ -83,19 +113,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (picked != null && mounted) {
         setState(() => _photoPath = picked.path);
       }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        await PermissionHelper.handlePickerException(context, e, source);
+      }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('Could not pick image on this device.')),
-          );
+        AppSnackbar.showError(context, 'Could not pick image on this device.');
       }
     }
   }
 
-  void _save() {
+  Future<void> _save() async {
+    FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() => _isSaving = true);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted) return;
 
     final profileRepo = context.read<ProfileRepository>();
     profileRepo.updateProfile(
@@ -108,11 +143,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
     context.read<RideRepository>().updateCurrentUser(profileRepo.currentUser);
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Profile updated successfully!')),
-      );
+    setState(() => _isSaving = false);
+    AppSnackbar.showSuccess(context, 'Profile updated successfully!');
     Navigator.pop(context);
   }
 
@@ -122,34 +154,49 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _photoPath!.isNotEmpty &&
         File(_photoPath!).existsSync();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Edit Profile',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: _handleBack,
+            tooltip: 'Back',
+          ),
+          title: const Text(
+            AppStrings.editProfileTitle,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.horizontalPadding,
-            vertical: 16,
-          ),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: GestureDetector(
-                    onTap: _pickPhoto,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        CircleAvatar(
+        body: DismissKeyboard(
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.horizontalPadding,
+                vertical: AppTheme.space16,
+              ),
+              child: AutofillGroup(
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Semantics(
+                          button: true,
+                          label: 'Change profile photo',
+                          child: GestureDetector(
+                            onTap: _pickPhoto,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                CircleAvatar(
                           radius: 48,
                           backgroundColor: AppColors.primary,
                           backgroundImage:
@@ -167,8 +214,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   ),
                                 ),
                         ),
-                        Positioned(
-                          right: 0,
+                        PositionedDirectional(
+                          end: 0,
                           bottom: 0,
                           child: Container(
                             width: 30,
@@ -192,6 +239,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ),
                 ),
+                ),
                 const SizedBox(height: 8),
                 Center(
                   child: TextButton(
@@ -199,25 +247,34 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     child: const Text('Change Photo'),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppTheme.space16),
 
                 CustomTextField(
                   controller: _nameController,
+                  focusNode: _nameFocus,
+                  nextFocusNode: _emailFocus,
                   label: 'Full Name',
                   hint: 'Enter your full name',
                   prefixIcon: Icons.person_outline_rounded,
+                  keyboardType: TextInputType.name,
                   textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.name],
                   validator: (v) =>
                       (v ?? '').trim().isEmpty ? 'Name is required' : null,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppTheme.space16),
 
                 CustomTextField(
                   controller: _emailController,
+                  focusNode: _emailFocus,
+                  nextFocusNode: _phoneFocus,
                   label: 'Email',
                   hint: 'you@example.com',
                   prefixIcon: Icons.email_outlined,
                   keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
                   validator: (v) {
                     final trimmed = (v ?? '').trim();
                     if (trimmed.isEmpty) return 'Email is required';
@@ -225,20 +282,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppTheme.space16),
 
                 CustomTextField(
                   controller: _phoneController,
+                  focusNode: _phoneFocus,
+                  nextFocusNode: _bioFocus,
                   label: 'Phone',
                   hint: '+92 300 1234567',
                   prefixIcon: Icons.phone_outlined,
                   keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.telephoneNumber],
                   validator: (v) {
                     final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
                     return digits.length < 10 ? 'Enter a valid phone' : null;
                   },
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppTheme.space16),
 
                 DropdownButtonFormField<String>(
                   initialValue: _gender,
@@ -254,22 +315,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     if (value != null) setState(() => _gender = value);
                   },
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppTheme.space16),
 
-                TextFormField(
+                CustomTextField(
                   controller: _bioController,
+                  focusNode: _bioFocus,
+                  label: 'Bio',
+                  hint: 'Tell others a bit about your commute...',
                   maxLines: 3,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Bio',
-                    hintText: 'Tell others a bit about your commute...',
-                    alignLabelWithHint: true,
-                  ),
+                  textInputAction: TextInputAction.done,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppTheme.space24),
 
                 PrimaryButton(
                   text: 'Save Changes',
+                  isLoading: _isSaving,
                   onPressed: _save,
                 ),
               ],
@@ -277,6 +338,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
         ),
       ),
+    ),
+    ),
+    ),
     );
   }
 }

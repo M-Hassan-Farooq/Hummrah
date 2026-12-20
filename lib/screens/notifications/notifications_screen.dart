@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/notification_repository.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/app_notification.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/notification_tile.dart';
 import '../driver/ride_requests_screen.dart';
@@ -92,24 +94,36 @@ class NotificationsScreen extends StatelessWidget {
         actions: [
           if (notificationRepo.hasUnread)
             TextButton(
-              onPressed: notificationRepo.markAllAsRead,
-              child: const Text('Mark all as read'),
+              onPressed: () {
+                notificationRepo.markAllAsRead();
+                AppSnackbar.showInfo(context, AppStrings.allNotificationsRead);
+              },
+              child: const Text(AppStrings.markAllRead),
             ),
         ],
       ),
       body: SafeArea(
-        child: all.isEmpty
-            ? const EmptyState(
-                icon: Icons.notifications_none_rounded,
-                title: 'No notifications yet',
-                subtitle:
-                    'Updates about ride requests, messages, and reminders will appear here.',
-              )
-            : ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.horizontalPadding,
-                  vertical: 12,
-                ),
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () => Future<void>.delayed(const Duration(milliseconds: 280)),
+          child: all.isEmpty
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: const [
+                    EmptyState(
+                      icon: Icons.notifications_none_rounded,
+                      title: 'No notifications yet',
+                      subtitle:
+                          'Updates about ride requests, messages, and reminders will appear here.',
+                    ),
+                  ],
+                )
+              : ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.horizontalPadding,
+                    vertical: AppTheme.space12,
+                  ),
                 children: [
                   if (today.isNotEmpty) ...[
                     const _SectionHeader(label: 'Today'),
@@ -142,6 +156,7 @@ class NotificationsScreen extends StatelessWidget {
                   ],
                 ],
               ),
+        ),
       ),
     );
   }

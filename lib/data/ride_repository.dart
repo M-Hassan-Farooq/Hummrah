@@ -3,14 +3,14 @@ import 'package:flutter/foundation.dart';
 import '../models/ride.dart';
 import '../models/ride_request.dart';
 import '../models/user.dart';
-import 'mock_data.dart';
+import 'supabase_service.dart';
 
 /// Single in-memory source of truth for rides and ride requests.
 class RideRepository extends ChangeNotifier {
   RideRepository()
-      : _currentUser = MockData.currentUser,
-        _rides = MockData.initialRides(),
-        _requests = MockData.initialRequests();
+      : _currentUser = const User(id: '', name: 'Guest', phone: '', rating: 0),
+        _rides = [],
+        _requests = [];
 
   User _currentUser;
   List<Ride> _rides;
@@ -27,6 +27,43 @@ class RideRepository extends ChangeNotifier {
   bool Function(String userId)? isUserBlocked;
 
   User get currentUser => _currentUser;
+
+  /// Restores rides from Supabase for the signed-in user and other users.
+  Future<void> loadFromSupabase({
+    required User currentUser,
+    Iterable<User> knownUsers = const [],
+  }) async {
+    if (!SupabaseService.isConfigured ||
+        SupabaseService.currentAuthUser == null) {
+      return;
+    }
+
+    _currentUser = currentUser;
+    final usersById = <String, User>{
+      for (final user in knownUsers) user.id: user,
+      currentUser.id: currentUser,
+    };
+    try {
+      final rows = await SupabaseService.client
+          .from('rides')
+          .select()
+          .order('departure_time');
+      _rides = rows.map((row) {
+        final driverId = row['driver_id'] as String;
+        final driver = usersById[driverId] ??
+            User(
+              id: driverId,
+              name: 'Lyfter user',
+              phone: '',
+              rating: 0,
+            );
+        return Ride.fromJson(row, driver: driver);
+      }).toList();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Supabase loadRides error: $e');
+    }
+  }
 
   /// Syncs updated profile details for the logged-in user.
   void updateCurrentUser(User user) {
@@ -264,7 +301,7 @@ class RideRepository extends ChangeNotifier {
   }
 
   /// Posts a new ride with the current user as the driver.
-  Ride postRide({
+  Future<Ride> postRide({
     required String from,
     required String to,
     required DateTime dateTime,
@@ -272,8 +309,8 @@ class RideRepository extends ChangeNotifier {
     required int pricePerSeat,
     String notes = '',
     bool womenOnly = false,
-  }) {
-    final ride = Ride(
+  }) async {
+    var ride = Ride(
       id: 'ride_${_nextId++}',
       driver: _currentUser,
       from: from.trim(),
@@ -286,6 +323,15 @@ class RideRepository extends ChangeNotifier {
       status: RideStatus.upcoming,
       womenOnly: womenOnly,
     );
+    if (SupabaseService.isConfigured &&
+        SupabaseService.currentAuthUser != null) {
+      final row = await SupabaseService.client
+          .from('rides')
+          .insert(ride.toJson())
+          .select()
+          .single();
+      ride = Ride.fromJson(row, driver: _currentUser);
+    }
     _rides.insert(0, ride);
     onRidePosted?.call(ride);
     notifyListeners();
@@ -414,9 +460,9 @@ class RideRepository extends ChangeNotifier {
 
   /// Clears in-memory rides & requests on logout / account deletion.
   void resetState() {
-    _currentUser = MockData.currentUser;
-    _rides = MockData.initialRides();
-    _requests = MockData.initialRequests();
+    _currentUser = const User(id: '', name: 'Guest', phone: '', rating: 0);
+    _rides = [];
+    _requests = [];
     notifyListeners();
   }
 

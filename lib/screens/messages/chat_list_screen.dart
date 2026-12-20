@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/chat_repository.dart';
-import '../../data/mock_data.dart';
+import '../../data/connectivity_service.dart';
+import '../../utils/formatters.dart';
 import '../../data/notification_repository.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/chat_message.dart';
 import '../../models/ride.dart';
 import '../../theme/app_theme.dart';
@@ -36,6 +38,7 @@ class ChatListScreen extends StatelessWidget {
     final rideRepo = context.watch<RideRepository>();
     final chatRepo = context.watch<ChatRepository>();
     final notificationRepo = context.watch<NotificationRepository>();
+    final connectivity = context.watch<ConnectivityService>();
 
     // Strictly rides where the user is the driver or has an ACCEPTED booking.
     final chatRides = List<Ride>.from(rideRepo.accessibleChatRides);
@@ -58,73 +61,99 @@ class ChatListScreen extends StatelessWidget {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: IconButton(
-              tooltip: 'Notifications',
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const NotificationsScreen(),
-                  ),
-                );
-              },
-              icon: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Icon(
-                    Icons.notifications_outlined,
-                    color: AppColors.primary,
-                    size: 26,
-                  ),
-                  if (notificationRepo.hasUnread)
-                    const Positioned(
-                      right: -1,
-                      top: -1,
-                      child: UnreadDot(size: 10),
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Semantics(
+              button: true,
+              label: notificationRepo.hasUnread
+                  ? '${AppStrings.notificationsTitle}, unread notifications'
+                  : AppStrings.notificationsTitle,
+              child: IconButton(
+                tooltip: AppStrings.notificationsTitle,
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NotificationsScreen(),
                     ),
-                ],
+                  );
+                },
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(
+                      Icons.notifications_outlined,
+                      color: AppColors.primary,
+                      size: 26,
+                    ),
+                    if (notificationRepo.hasUnread)
+                      const PositionedDirectional(
+                        end: -1,
+                        top: -1,
+                        child: UnreadDot(size: 10),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
         ],
       ),
       body: SafeArea(
-        child: chatRides.isEmpty
-            ? const EmptyState(
-                icon: Icons.chat_bubble_outline_rounded,
-                title: 'No chats yet',
-                subtitle: 'No chats yet. Chats open once a ride request is accepted.',
+        child: connectivity.simulateError
+            ? EmptyState.error(
+                onRetry: () => connectivity.clearSimulatedError(),
               )
-            : ListView.separated(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.horizontalPadding,
-                  vertical: 12,
-                ),
-                itemCount: chatRides.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final ride = chatRides[index];
-                  final lastMessage = chatRepo.lastMessageForRide(ride.id);
-                  final unreadCount = chatRepo.unreadCountForRide(ride.id);
-
-                  return _ChatListRow(
-                    ride: ride,
-                    lastMessage: lastMessage,
-                    unreadCount: unreadCount,
-                    formattedTime: lastMessage != null
-                        ? _formatLastMessageTime(lastMessage.timestamp)
-                        : '',
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => RideChatScreen(rideId: ride.id),
-                        ),
-                      );
-                    },
-                  );
+            : RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: () async {
+                  connectivity.clearSimulatedError();
+                  await Future<void>.delayed(const Duration(milliseconds: 280));
                 },
+                child: chatRides.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: const [
+                          EmptyState(
+                            icon: Icons.chat_bubble_outline_rounded,
+                            title: 'No chats yet',
+                            subtitle:
+                                'Chats open once a ride request is accepted.',
+                          ),
+                        ],
+                      )
+                    : ListView.separated(
+                        key: const PageStorageKey<String>('chat_list_scroll'),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppTheme.horizontalPadding,
+                          vertical: AppTheme.space12,
+                        ),
+                        itemCount: chatRides.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: AppTheme.space12),
+                        itemBuilder: (context, index) {
+                          final ride = chatRides[index];
+                          final lastMessage = chatRepo.lastMessageForRide(ride.id);
+                          final unreadCount = chatRepo.unreadCountForRide(ride.id);
+
+                          return _ChatListRow(
+                            ride: ride,
+                            lastMessage: lastMessage,
+                            unreadCount: unreadCount,
+                            formattedTime: lastMessage != null
+                                ? _formatLastMessageTime(lastMessage.timestamp)
+                                : '',
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => RideChatScreen(rideId: ride.id),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
               ),
       ),
     );

@@ -2,13 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import '../../data/mock_data.dart';
+import '../../data/connectivity_service.dart';
 import '../../data/profile_repository.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/ride.dart';
 import '../../models/ride_request.dart';
 import '../../models/vehicle.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/formatters.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
+import '../../widgets/dismiss_keyboard.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/map_placeholder.dart';
 import '../../widgets/primary_button.dart';
@@ -34,6 +39,7 @@ class RideDetailsScreen extends StatefulWidget {
 
 class _RideDetailsScreenState extends State<RideDetailsScreen> {
   final _pickupNoteController = TextEditingController();
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -51,7 +57,7 @@ class _RideDetailsScreenState extends State<RideDetailsScreen> {
           style: TextStyle(color: AppColors.error),
         ),
         content: const Text(
-          'This will send a mock emergency alert with your ride details to your emergency contacts.',
+          'This will open your emergency options with your ride details.',
         ),
         actions: [
           TextButton(
@@ -215,8 +221,9 @@ class _RideDetailsScreenState extends State<RideDetailsScreen> {
           ),
         ),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
+      body: DismissKeyboard(
+        child: SafeArea(
+          child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(
             horizontal: AppTheme.horizontalPadding,
             vertical: 16,
@@ -324,17 +331,20 @@ class _RideDetailsScreenState extends State<RideDetailsScreen> {
                     ),
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          radius: 26,
-                          backgroundColor: AppColors.primary,
-                          child: Text(
-                            driver.name.isNotEmpty
-                                ? driver.name[0].toUpperCase()
-                                : '?',
-                            style: const TextStyle(
-                              color: AppColors.onPrimary,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
+                        Hero(
+                          tag: 'ride_driver_${ride.id}',
+                          child: CircleAvatar(
+                            radius: 26,
+                            backgroundColor: AppColors.primary,
+                            child: Text(
+                              driver.name.isNotEmpty
+                                  ? driver.name[0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                color: AppColors.onPrimary,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
@@ -370,9 +380,9 @@ class _RideDetailsScreenState extends State<RideDetailsScreen> {
                                   const SizedBox(width: 4),
                                   Text(
                                     '${driver.ratingAverage.toStringAsFixed(1)} rating · ${driver.completedRides} rides',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
-                                      color: AppColors.textHint,
+                                      color: AppTheme.textMutedAccessible,
                                     ),
                                   ),
                                 ],
@@ -623,82 +633,13 @@ class _RideDetailsScreenState extends State<RideDetailsScreen> {
                 ),
               ],
 
-              // Driver Start / End Ride controls
-              if (isDriver && !isCompleted) ...[
-                const SizedBox(height: 20),
-                if (ride.status == RideStatus.upcoming)
-                  PrimaryButton(
-                    text: 'Start Ride',
-                    onPressed: () {
-                      final error = repo.startRide(ride.id);
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          SnackBar(
-                            content: Text(error ?? 'Ride started! SOS and Share Trip are now active.'),
-                          ),
-                        );
-                    },
-                  ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () {
-                    final error = repo.endRide(ride.id);
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            error ?? 'Ride ended! Chat is now read-only and participants can rate.',
-                          ),
-                        ),
-                      );
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.error,
-                    side: const BorderSide(color: AppColors.error),
-                    minimumSize: const Size(double.infinity, 50),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-                    ),
-                  ),
-                  child: const Text(
-                    'End Ride',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-
-              // Passenger rate button after completion
-              if (isAcceptedPassenger &&
-                  isCompleted &&
-                  !profileRepo.hasRated(
-                    rideId: ride.id,
-                    targetUserId: driver.id,
-                  )) ...[
-                const SizedBox(height: 20),
-                PrimaryButton(
-                  text: 'Rate Driver',
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => RateReviewScreen(
-                          rideId: ride.id,
-                          targetUser: driver,
-                          routeTitle: '${ride.from} to ${ride.to}',
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-
               if (canRequest) ...[
-                const SizedBox(height: 20),
+                const SizedBox(height: AppTheme.space16),
                 TextField(
                   controller: _pickupNoteController,
                   maxLines: 2,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(
                     labelText: 'Pickup Note (Optional)',
                     hintText: 'e.g. Waiting near Zero Point bridge',
@@ -707,36 +648,8 @@ class _RideDetailsScreenState extends State<RideDetailsScreen> {
                 ),
               ],
 
-              if (!isDriver && !isCompleted) ...[
-                const SizedBox(height: 24),
-                PrimaryButton(
-                  text: isFull && existingRequest == null
-                      ? 'Ride Full'
-                      : 'Request to Join',
-                  onPressed: canRequest
-                      ? () {
-                          FocusScope.of(context).unfocus();
-                          final error = repo.requestToJoin(
-                            ride.id,
-                            pickupNote: _pickupNoteController.text.trim(),
-                          );
-                          _pickupNoteController.clear();
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  error ??
-                                      'Request sent! Check My Bookings for updates.',
-                                ),
-                              ),
-                            );
-                        }
-                      : null,
-                ),
-              ],
               if (disabledReason != null) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: AppTheme.space12),
                 Text(
                   disabledReason,
                   textAlign: TextAlign.center,
@@ -745,13 +658,187 @@ class _RideDetailsScreenState extends State<RideDetailsScreen> {
                     fontWeight: FontWeight.w500,
                     color: isFull && existingRequest == null
                         ? AppColors.error
-                        : AppColors.textHint,
+                        : AppTheme.textMutedAccessible,
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: AppTheme.space16),
             ],
           ),
+        ),
+      ),
+      ),
+      bottomNavigationBar: _buildBottomActionBar(
+        context,
+        repo: repo,
+        profileRepo: profileRepo,
+        ride: ride,
+        driver: driver,
+        isDriver: isDriver,
+        isCompleted: isCompleted,
+        isAcceptedPassenger: isAcceptedPassenger,
+        isFull: isFull,
+        existingRequest: existingRequest,
+        canRequest: canRequest,
+      ),
+    );
+  }
+
+  Widget? _buildBottomActionBar(
+    BuildContext context, {
+    required RideRepository repo,
+    required ProfileRepository profileRepo,
+    required Ride ride,
+    required dynamic driver,
+    required bool isDriver,
+    required bool isCompleted,
+    required bool isAcceptedPassenger,
+    required bool isFull,
+    required RideRequest? existingRequest,
+    required bool canRequest,
+  }) {
+    final showPassengerRequest = !isDriver && !isCompleted;
+    final showDriverControls = isDriver && !isCompleted;
+    final showRateDriver = isAcceptedPassenger &&
+        isCompleted &&
+        !profileRepo.hasRated(rideId: ride.id, targetUserId: driver.id);
+
+    if (!showPassengerRequest && !showDriverControls && !showRateDriver) {
+      return null;
+    }
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.horizontalPadding,
+          AppTheme.space12,
+          AppTheme.horizontalPadding,
+          AppTheme.space16,
+        ),
+        decoration: const BoxDecoration(
+          color: AppColors.background,
+          border: Border(
+            top: BorderSide(color: AppColors.accent, width: 0.8),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showDriverControls) ...[
+              if (ride.status == RideStatus.upcoming) ...[
+                PrimaryButton(
+                  text: AppStrings.startRide,
+                  isLoading: _isSubmitting,
+                  onPressed: () async {
+                    setState(() => _isSubmitting = true);
+                    await Future<void>.delayed(
+                      const Duration(milliseconds: 220),
+                    );
+                    if (!mounted) return;
+                    final error = repo.startRide(ride.id);
+                    setState(() => _isSubmitting = false);
+                    if (error != null) {
+                      AppSnackbar.showError(context, error);
+                    } else {
+                      AppSnackbar.showSuccess(
+                        context,
+                        'Ride started! SOS and Share Trip are active.',
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: AppTheme.space8),
+              ],
+              OutlinedButton(
+                onPressed: _isSubmitting
+                    ? null
+                    : () async {
+                        final confirmed = await ConfirmDialog.show(
+                          context,
+                          title: AppStrings.endRideTitle,
+                          message: AppStrings.endRideMessage,
+                          confirmLabel: AppStrings.endRide,
+                        );
+                        if (!confirmed || !mounted) return;
+                        final error = repo.endRide(ride.id);
+                        if (error != null) {
+                          AppSnackbar.showError(context, error);
+                        } else {
+                          AppSnackbar.showSuccess(
+                            context,
+                            'Ride ended! Participants can now rate.',
+                          );
+                        }
+                      },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.error,
+                  side: const BorderSide(color: AppColors.error),
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                  ),
+                ),
+                child: const Text(
+                  AppStrings.endRide,
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ] else if (showRateDriver)
+              PrimaryButton(
+                text: AppStrings.rateDriver,
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => RateReviewScreen(
+                        rideId: ride.id,
+                        targetUser: driver,
+                        routeTitle: '${ride.from} to ${ride.to}',
+                      ),
+                    ),
+                  );
+                },
+              )
+            else if (showPassengerRequest)
+              PrimaryButton(
+                text: isFull && existingRequest == null
+                    ? AppStrings.rideFull
+                    : AppStrings.requestToJoin,
+                isLoading: _isSubmitting,
+                onPressed: canRequest
+                    ? () async {
+                        FocusScope.of(context).unfocus();
+                        if (context.read<ConnectivityService>().isOffline) {
+                          AppSnackbar.showError(
+                            context,
+                            AppStrings.offlineActionBlocked,
+                          );
+                          return;
+                        }
+                        setState(() => _isSubmitting = true);
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 260),
+                        );
+                        if (!mounted) return;
+                        final error = repo.requestToJoin(
+                          ride.id,
+                          pickupNote: _pickupNoteController.text.trim(),
+                        );
+                        _pickupNoteController.clear();
+                        setState(() => _isSubmitting = false);
+                        if (error != null) {
+                          AppSnackbar.showError(context, error);
+                        } else {
+                          AppSnackbar.showSuccess(
+                            context,
+                            AppStrings.requestSent,
+                          );
+                        }
+                      }
+                    : null,
+              ),
+          ],
         ),
       ),
     );

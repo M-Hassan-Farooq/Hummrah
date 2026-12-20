@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../theme/app_theme.dart';
+import 'permission_helper.dart';
 
 /// Card widget for uploading a document photo (camera or gallery bottom sheet),
 /// displaying a preview once selected, and offering a "Retake / Change" action.
-class ImageUploadCard extends StatelessWidget {
+class ImageUploadCard extends StatefulWidget {
   const ImageUploadCard({
     super.key,
     required this.title,
@@ -22,7 +23,16 @@ class ImageUploadCard extends StatelessWidget {
   final ValueChanged<String> onImageSelected;
   final String? errorText;
 
-  Future<void> _pickImage(BuildContext context, ImageSource source) async {
+  @override
+  State<ImageUploadCard> createState() => _ImageUploadCardState();
+}
+
+class _ImageUploadCardState extends State<ImageUploadCard> {
+  bool _isPicking = false;
+
+  Future<void> _pickImage(ImageSource source) async {
+    if (_isPicking) return;
+    setState(() => _isPicking = true);
     final picker = ImagePicker();
     try {
       final picked = await picker.pickImage(
@@ -30,24 +40,22 @@ class ImageUploadCard extends StatelessWidget {
         imageQuality: 85,
         maxWidth: 1600,
       );
-      if (picked != null) {
-        onImageSelected(picked.path);
+      if (picked != null && mounted) {
+        widget.onImageSelected(picked.path);
       }
     } on PlatformException catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              e.message ?? 'Could not access the camera or gallery.',
-            ),
-          ),
-        );
+      if (mounted) {
+        await PermissionHelper.handlePickerException(context, e, source);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isPicking = false);
+      }
     }
   }
 
-  void _showSourceSheet(BuildContext context) {
+  void _showSourceSheet() {
+    if (_isPicking) return;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.background,
@@ -57,28 +65,28 @@ class ImageUploadCard extends StatelessWidget {
       builder: (sheetContext) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: AppTheme.space12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
                   width: 40,
                   height: 4,
-                  margin: const EdgeInsets.only(bottom: 12),
+                  margin: const EdgeInsets.only(bottom: AppTheme.space12),
                   decoration: BoxDecoration(
                     color: AppColors.accent,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
+                  padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: 20,
                     vertical: 4,
                   ),
                   child: Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      title,
+                      widget.title,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -87,8 +95,9 @@ class ImageUploadCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppTheme.space8),
                 ListTile(
+                  minVerticalPadding: 14,
                   leading: const Icon(
                     Icons.camera_alt_outlined,
                     color: AppColors.primary,
@@ -99,10 +108,11 @@ class ImageUploadCard extends StatelessWidget {
                   ),
                   onTap: () {
                     Navigator.pop(sheetContext);
-                    _pickImage(context, ImageSource.camera);
+                    _pickImage(ImageSource.camera);
                   },
                 ),
                 ListTile(
+                  minVerticalPadding: 14,
                   leading: const Icon(
                     Icons.photo_library_outlined,
                     color: AppColors.primary,
@@ -113,7 +123,7 @@ class ImageUploadCard extends StatelessWidget {
                   ),
                   onTap: () {
                     Navigator.pop(sheetContext);
-                    _pickImage(context, ImageSource.gallery);
+                    _pickImage(ImageSource.gallery);
                   },
                 ),
               ],
@@ -126,142 +136,168 @@ class ImageUploadCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasImage = imagePath != null && imagePath!.isNotEmpty;
-    final hasError = errorText != null && errorText!.isNotEmpty;
+    final hasImage = widget.imagePath != null && widget.imagePath!.isNotEmpty;
+    final hasError = widget.errorText != null && widget.errorText!.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(
-          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-          onTap: () => _showSourceSheet(context),
-          child: Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: AppColors.softSurface,
-              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-              border: Border.all(
-                color: hasError
-                    ? AppColors.error
-                    : (hasImage ? AppColors.primary : AppColors.accent),
-                width: hasImage || hasError ? 1.6 : 1.2,
+        Semantics(
+          button: true,
+          label: hasImage
+              ? '${widget.title} uploaded. Tap to retake or change.'
+              : '${widget.title}. ${widget.subtitle}',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+            onTap: _showSourceSheet,
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: AppColors.softSurface,
+                borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                border: Border.all(
+                  color: hasError
+                      ? AppColors.error
+                      : (hasImage ? AppColors.primary : AppColors.accent),
+                  width: hasImage || hasError ? 1.6 : 1.2,
+                ),
               ),
-            ),
-            child: hasImage
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(AppTheme.borderRadius - 1),
-                        ),
-                        child: AspectRatio(
-                          aspectRatio: 16 / 10,
-                          child: Image.file(
-                            File(imagePath!),
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const Center(
-                                child: Icon(
-                                  Icons.broken_image_outlined,
-                                  size: 40,
-                                  color: AppColors.primary,
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.check_circle_rounded,
-                              size: 20,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                title,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                            TextButton.icon(
-                              onPressed: () => _showSourceSheet(context),
-                              icon: const Icon(Icons.refresh_rounded, size: 18),
-                              label: const Text('Retake / Change'),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  )
-                : Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 28,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+              child: hasImage
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.45),
-                            shape: BoxShape.circle,
+                        ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(AppTheme.borderRadius - 1),
                           ),
-                          child: const Icon(
-                            Icons.add_a_photo_outlined,
-                            color: AppColors.primary,
-                            size: 26,
+                          child: AspectRatio(
+                            aspectRatio: 16 / 10,
+                            child: Image.file(
+                              File(widget.imagePath!),
+                              fit: BoxFit.cover,
+                              semanticLabel: '${widget.title} preview',
+                              errorBuilder: (context, error, stackTrace) {
+                                return const Center(
+                                  child: Icon(
+                                    Icons.broken_image_outlined,
+                                    size: 40,
+                                    color: AppColors.primary,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                        Padding(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: AppTheme.space12,
+                            vertical: AppTheme.space8,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textHint,
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.check_circle_rounded,
+                                size: 20,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: AppTheme.space8),
+                              Expanded(
+                                child: Text(
+                                  widget.title,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: _isPicking ? null : _showSourceSheet,
+                                icon: _isPicking
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.primary,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.refresh_rounded,
+                                        size: 18,
+                                      ),
+                                label: const Text('Retake / Change'),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: AppTheme.space24,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: AppColors.accent.withValues(alpha: 0.45),
+                              shape: BoxShape.circle,
+                            ),
+                            child: _isPicking
+                                ? const Center(
+                                    child: SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.add_a_photo_outlined,
+                                    color: AppColors.primary,
+                                    size: 26,
+                                  ),
+                          ),
+                          const SizedBox(height: AppTheme.space12),
+                          Text(
+                            widget.title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.subtitle,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.textMutedAccessible,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+            ),
           ),
         ),
         if (hasError)
           Padding(
-            padding: const EdgeInsets.only(left: 12, top: 6),
+            padding: const EdgeInsetsDirectional.only(start: 12, top: 6),
             child: Text(
-              errorText!,
+              widget.errorText!,
               style: const TextStyle(
                 color: AppColors.error,
                 fontSize: 12,

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../data/connectivity_service.dart';
 import '../../data/notification_repository.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/ride_card.dart';
@@ -22,22 +24,33 @@ class HomeScreen extends StatelessWidget {
 
   final ValueChanged<int> onSelectTab;
 
+  Future<void> _onRefresh(BuildContext context) async {
+    context.read<ConnectivityService>().clearSimulatedError();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final repo = context.watch<RideRepository>();
     final notificationRepo = context.watch<NotificationRepository>();
+    final connectivity = context.watch<ConnectivityService>();
     final upcomingRides = repo.myUpcomingRides;
     final userName = repo.currentUser.name.split(' ').first;
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.horizontalPadding,
-            vertical: 20,
-          ),
-          children: [
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () => _onRefresh(context),
+          child: ListView(
+            key: const PageStorageKey<String>('home_scroll'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.horizontalPadding,
+              vertical: AppTheme.space16,
+            ),
+            children: [
             // Greeting header
             Row(
               children: [
@@ -53,43 +66,55 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Notifications',
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const NotificationsScreen(),
-                      ),
-                    );
-                  },
-                  icon: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      const Icon(
-                        Icons.notifications_outlined,
-                        color: AppColors.primary,
-                        size: 26,
-                      ),
-                      if (notificationRepo.hasUnread)
-                        const Positioned(
-                          right: -1,
-                          top: -1,
-                          child: UnreadDot(size: 10),
+                Semantics(
+                  button: true,
+                  label: notificationRepo.hasUnread
+                      ? '${AppStrings.notificationsTitle}, unread notifications'
+                      : AppStrings.notificationsTitle,
+                  child: IconButton(
+                    tooltip: AppStrings.notificationsTitle,
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const NotificationsScreen(),
                         ),
-                    ],
+                      );
+                    },
+                    icon: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Icon(
+                          Icons.notifications_outlined,
+                          color: AppColors.primary,
+                          size: 26,
+                        ),
+                        if (notificationRepo.hasUnread)
+                          const PositionedDirectional(
+                            end: -1,
+                            top: -1,
+                            child: UnreadDot(size: 10),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: AppColors.primary,
-                  child: Text(
-                    userName.isNotEmpty ? userName[0].toUpperCase() : '?',
-                    style: const TextStyle(
-                      color: AppColors.onPrimary,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
+                Semantics(
+                  label: '${repo.currentUser.name} profile avatar',
+                  child: Hero(
+                    tag: 'my_avatar_${repo.currentUser.id}',
+                    child: CircleAvatar(
+                      radius: 24,
+                      backgroundColor: AppColors.primary,
+                      child: Text(
+                        userName.isNotEmpty ? userName[0].toUpperCase() : '?',
+                        style: const TextStyle(
+                          color: AppColors.onPrimary,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -178,13 +203,16 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            if (upcomingRides.isEmpty)
+            if (connectivity.simulateError)
+              EmptyState.error(
+                onRetry: () => connectivity.clearSimulatedError(),
+              )
+            else if (upcomingRides.isEmpty)
               EmptyState(
                 icon: Icons.directions_car_outlined,
-                title: 'No upcoming rides yet',
-                subtitle:
-                    'Find a ride to join or offer your own route to get started.',
-                actionLabel: 'Find a Ride',
+                title: AppStrings.noUpcomingRides,
+                subtitle: AppStrings.noUpcomingRidesSub,
+                actionLabel: AppStrings.findRide,
                 onAction: () => onSelectTab(1),
               )
             else
@@ -194,7 +222,7 @@ class HomeScreen extends StatelessWidget {
                     isDriver ? repo.pendingRequestCount(ride.id) : 0;
 
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: AppTheme.space12),
                   child: RideCard(
                     ride: ride,
                     showDriver: !isDriver,
@@ -202,6 +230,7 @@ class HomeScreen extends StatelessWidget {
                     trailingBadge: isDriver
                         ? const StatusChip(
                             label: 'Driver',
+                            icon: Icons.directions_car_outlined,
                             backgroundColor: AppColors.background,
                             textColor: AppColors.primary,
                           )
@@ -229,6 +258,7 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

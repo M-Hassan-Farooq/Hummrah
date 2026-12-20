@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/profile_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/empty_state.dart';
 
 /// Lists blocked users with an option to unblock them.
@@ -42,7 +45,7 @@ class BlockedUsersScreen extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final user = blockedUsers[index];
                   return Container(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(AppTheme.space16),
                     decoration: BoxDecoration(
                       color: AppColors.softSurface,
                       borderRadius: BorderRadius.circular(AppTheme.borderRadius),
@@ -77,28 +80,36 @@ class BlockedUsersScreen extends StatelessWidget {
                               ),
                               Text(
                                 '${user.ratingAverage.toStringAsFixed(1)} rating',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: AppColors.textHint,
+                                  color: AppTheme.textMutedAccessible,
                                 ),
                               ),
                             ],
                           ),
                         ),
                         OutlinedButton(
-                          onPressed: () {
+                          onPressed: () async {
+                            final confirmed = await ConfirmDialog.show(
+                              context,
+                              title: AppStrings.unblockUserTitle,
+                              message: AppStrings.unblockUserMessage,
+                              confirmLabel: 'Unblock',
+                              isDestructive: false,
+                            );
+                            if (!confirmed || !context.mounted) return;
                             profileRepo.unblockUser(user.id);
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                SnackBar(
-                                  content: Text('${user.name} unblocked.'),
-                                ),
-                              );
+                            AppSnackbar.showSuccess(
+                              context,
+                              '${user.name} unblocked.',
+                              actionLabel: AppStrings.undo,
+                              onAction: () => profileRepo.blockUser(user.id),
+                            );
                           },
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.primary,
                             side: const BorderSide(color: AppColors.primary),
+                            minimumSize: const Size(88, 48),
                             shape: RoundedRectangleBorder(
                               borderRadius:
                                   BorderRadius.circular(AppTheme.borderRadius),

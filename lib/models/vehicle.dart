@@ -14,6 +14,25 @@ class Vehicle {
   final int seats;
   final String? photoPath;
 
+  factory Vehicle.fromJson(Map<String, dynamic> json) {
+    return Vehicle(
+      makeModel: (json['make_model'] as String?) ?? '',
+      color: (json['color'] as String?) ?? '',
+      plateNumber: (json['plate_number'] as String?) ?? '',
+      seats: (json['seats'] as num?)?.toInt() ?? 4,
+      photoPath: json['photo_url'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson(String userId) => {
+        'user_id': userId,
+        'make_model': makeModel,
+        'color': color,
+        'plate_number': plateNumber,
+        'seats': seats,
+        'photo_url': photoPath,
+      };
+
   Vehicle copyWith({
     String? makeModel,
     String? color,

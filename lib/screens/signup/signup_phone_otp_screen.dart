@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../models/signup_data.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/dismiss_keyboard.dart';
 import '../../widgets/otp_input.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/step_progress_bar.dart';
@@ -29,6 +31,8 @@ class _SignupPhoneOtpScreenState extends State<SignupPhoneOtpScreen> {
   late String _otpCode;
   int _secondsRemaining = 0;
   Timer? _countdownTimer;
+  bool _isSending = false;
+  bool _isVerifying = false;
 
   // Pakistani mobile number after +92 prefix: 3XX XXXXXXX (10 digits starting with 3)
   static final _phoneRegex = RegExp(r'^3\d{9}$');
@@ -89,37 +93,42 @@ class _SignupPhoneOtpScreenState extends State<SignupPhoneOtpScreen> {
     });
   }
 
-  void _handleSendOtp() {
+  Future<void> _handleSendOtp() async {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    setState(() => _isSending = true);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted) return;
+
     setState(() {
+      _isSending = false;
       _otpSent = true;
     });
     _saveToData();
     _startCountdown();
 
     // Dummy OTP logic: no SMS is actually sent.
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Demo OTP sent to +92 ${_phoneController.text.trim()}. Enter any 6 digits.',
-          ),
-        ),
-      );
+    AppSnackbar.showInfo(
+      context,
+      'Demo OTP sent to +92 ${_phoneController.text.trim()}. Enter any 6 digits.',
+    );
   }
 
-  void _handleVerify() {
+  Future<void> _handleVerify() async {
     FocusScope.of(context).unfocus();
     // Dummy logic: any 6-digit code is accepted (no real backend verification).
     if (_otpCode.length != 6) return;
 
+    setState(() => _isVerifying = true);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted) return;
+    setState(() => _isVerifying = false);
+
     _saveToData();
     Navigator.pushNamed(
       context,
-      '/signup/cnic',
+      '/signup/account',
       arguments: widget.signupData,
     );
   }
@@ -140,19 +149,21 @@ class _SignupPhoneOtpScreenState extends State<SignupPhoneOtpScreen> {
           tooltip: 'Back',
         ),
       ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.horizontalPadding,
-              vertical: 12,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppTheme.maxFormWidth,
+      body: DismissKeyboard(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.horizontalPadding,
+                vertical: AppTheme.space12,
               ),
-              child: Form(
-                key: _formKey,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppTheme.maxFormWidth,
+                ),
+                child: AutofillGroup(
+                  child: Form(
+                    key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -181,6 +192,7 @@ class _SignupPhoneOtpScreenState extends State<SignupPhoneOtpScreen> {
                       prefixText: '+92 ',
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.telephoneNumber],
                       maxLength: 10,
                       inputFormatters: [
                         FilteringTextInputFormatter.digitsOnly,
@@ -189,11 +201,12 @@ class _SignupPhoneOtpScreenState extends State<SignupPhoneOtpScreen> {
                       onChanged: (_) => _saveToData(),
                       onFieldSubmitted: (_) => _handleSendOtp(),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppTheme.space16),
 
                     if (!_otpSent)
                       PrimaryButton(
                         text: 'Send OTP',
+                        isLoading: _isSending,
                         onPressed: _handleSendOtp,
                       ),
 
@@ -242,10 +255,11 @@ class _SignupPhoneOtpScreenState extends State<SignupPhoneOtpScreen> {
                       // Verify button enabled only when all 6 digits are entered
                       PrimaryButton(
                         text: 'Verify',
+                        isLoading: _isVerifying,
                         onPressed: canVerify ? _handleVerify : null,
                       ),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppTheme.space16),
                   ],
                 ),
               ),
@@ -253,6 +267,8 @@ class _SignupPhoneOtpScreenState extends State<SignupPhoneOtpScreen> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }

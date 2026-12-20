@@ -8,19 +8,13 @@ class SignupData {
   String password = '';
   String confirmPassword = '';
   bool acceptedTerms = false;
+  String role = 'passenger';
 
-  // Step 2: Phone & OTP
+  // Optional phone number
   String phone = ''; // 10 digits without +92 prefix, e.g. 3001234567
   bool otpSent = false;
   String otpCode = '';
 
-  // Step 3: CNIC
-  String cnicNumber = ''; // Formatted XXXXX-XXXXXXX-X
-  String? cnicFrontPath;
-  String? cnicBackPath;
-
-  // Step 4: Driver's License
+  // Driver's license
   String? licenseFrontPath;
-  String? licenseBackPath;
-  bool skippedLicense = false;
 }

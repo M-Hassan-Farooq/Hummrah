@@ -1,23 +1,22 @@
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import '../models/emergency_contact.dart';
 import '../models/review.dart';
 import '../models/user.dart';
 import '../models/user_report.dart';
 import '../models/vehicle.dart';
-import 'mock_data.dart';
+import 'supabase_service.dart';
 
 /// In-memory repository for user profiles, vehicles, emergency contacts,
 /// reviews, reports, blocked users, and privacy/notification settings.
 class ProfileRepository extends ChangeNotifier {
-  ProfileRepository() {
-    _resetToSeed();
-  }
+  ProfileRepository() { _resetToEmpty(); }
 
-  late Map<String, User> _users;
-  late String _currentUserId;
-  late Map<String, Vehicle> _vehicles;
-  late List<EmergencyContact> _emergencyContacts;
-  late List<Review> _reviews;
+  final Map<String, User> _users = {};
+  String _currentUserId = '';
+  final Map<String, Vehicle> _vehicles = {};
+  List<EmergencyContact> _emergencyContacts = [];
+  final List<Review> _reviews = [];
   final List<UserReport> _reports = [];
   int _nextId = 200;
 
@@ -29,20 +28,17 @@ class ProfileRepository extends ChangeNotifier {
   bool showPhoneOnlyAfterAccept = true;
   bool womenOnlyFilter = false;
 
-  void _resetToSeed() {
-    _currentUserId = MockData.currentUser.id;
-    _users = {
-      for (final user in MockData.allSeedUsers()) user.id: user,
-    };
-    _vehicles = MockData.initialVehicles();
-    _emergencyContacts = List<EmergencyContact>.from(
-      MockData.initialEmergencyContacts(),
-    );
-    _reviews = MockData.initialReviews();
+  void _resetToEmpty() {
+    _currentUserId = '';
+    _users.clear();
+    _vehicles.clear();
+    _emergencyContacts.clear();
+    _reviews.clear();
     _reports.clear();
   }
 
-  User get currentUser => _users[_currentUserId]!;
+  User get currentUser => _users[_currentUserId] ??
+      const User(id: '', name: 'Guest', phone: '', rating: 0);
 
   List<User> get allUsers => List.unmodifiable(_users.values);
 
@@ -71,6 +67,72 @@ class ProfileRepository extends ChangeNotifier {
   bool get isFemale =>
       currentUser.gender.toLowerCase() == 'female';
 
+  /// Loads profiles, vehicles, and contacts from Supabase for the active user.
+  Future<void> loadFromSupabase() async {
+    final authUser = SupabaseService.currentAuthUser;
+    if (authUser == null) return;
+
+    try {
+      final client = SupabaseService.client;
+      final results = await Future.wait<dynamic>([
+        client.from('profiles').select(),
+        client.from('vehicles').select(),
+        client.from('emergency_contacts').select().eq('user_id', authUser.id),
+        client.from('blocked_users').select('blocked_id').eq(
+              'blocker_id',
+              authUser.id,
+            ),
+      ]);
+      final profilesRows = results[0] as List<dynamic>;
+      final vehicleRows = results[1] as List<dynamic>;
+      final contactRows = results[2] as List<dynamic>;
+      final blockedRows = results[3] as List<dynamic>;
+      for (final row in profilesRows) {
+        final user = User.fromJson(row);
+        _users[user.id] = user;
+      }
+
+      if (!_users.containsKey(authUser.id)) {
+        final meta = authUser.userMetadata ?? {};
+        final fallback = User(
+          id: authUser.id,
+          name: (meta['name'] as String?) ?? 'RideShare User',
+          phone: (meta['phone'] as String?) ?? '',
+          email: authUser.email ?? '',
+          rating: 5.0,
+        );
+        await client.from('profiles').upsert(fallback.toJson());
+        _users[authUser.id] = fallback;
+      }
+      _currentUserId = authUser.id;
+
+      for (final row in vehicleRows) {
+        final uid = row['user_id'] as String;
+        _vehicles[uid] = Vehicle.fromJson(row);
+      }
+
+      _emergencyContacts = contactRows
+          .map(
+            (r) => EmergencyContact(
+              id: r['id'] as String,
+              name: (r['name'] as String?) ?? '',
+              phone: (r['phone'] as String?) ?? '',
+              relationship: (r['relationship'] as String?) ?? '',
+            ),
+          )
+          .toList();
+
+      final blockedIds =
+          blockedRows.map((r) => r['blocked_id'] as String).toList();
+      _users[_currentUserId] =
+          currentUser.copyWith(blockedUserIds: blockedIds);
+
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Supabase loadFromSupabase error: $e');
+    }
+  }
+
   /// Updates profile details for the currently logged-in user.
   void updateProfile({
     required String name,
@@ -93,23 +155,49 @@ class ProfileRepository extends ChangeNotifier {
     if (gender.toLowerCase() != 'female') {
       womenOnlyFilter = false;
     }
+    if (SupabaseService.currentAuthUser != null) {
+      SupabaseService.client
+          .from('profiles')
+          .upsert(updated.toJson())
+          .ignore();
+    }
     notifyListeners();
   }
 
   /// Sets verification status (e.g. after CNIC signup step).
   void setVerified(bool verified) {
     _users[_currentUserId] = currentUser.copyWith(verified: verified);
+    if (SupabaseService.currentAuthUser != null) {
+      SupabaseService.client
+          .from('profiles')
+          .update({'verified': verified})
+          .eq('id', _currentUserId)
+          .ignore();
+    }
     notifyListeners();
   }
 
   /// Saves or updates the current user's vehicle.
   void saveVehicle(Vehicle vehicle) {
     _vehicles[_currentUserId] = vehicle;
+    if (SupabaseService.currentAuthUser != null) {
+      SupabaseService.client
+          .from('vehicles')
+          .upsert(vehicle.toJson(_currentUserId), onConflict: 'user_id')
+          .ignore();
+    }
     notifyListeners();
   }
 
   void deleteVehicle() {
     _vehicles.remove(_currentUserId);
+    if (SupabaseService.currentAuthUser != null) {
+      SupabaseService.client
+          .from('vehicles')
+          .delete()
+          .eq('user_id', _currentUserId)
+          .ignore();
+    }
     notifyListeners();
   }
 
@@ -291,13 +379,16 @@ class ProfileRepository extends ChangeNotifier {
 
   /// Clears in-memory state on logout / delete account (restores defaults).
   void clearState() {
+    if (SupabaseService.currentAuthUser != null) {
+      SupabaseService.signOut().ignore();
+    }
     notifyRideRequests = true;
     notifyMessages = true;
     notifyReminders = true;
     language = 'English';
     showPhoneOnlyAfterAccept = true;
     womenOnlyFilter = false;
-    _resetToSeed();
+    _resetToEmpty();
     notifyListeners();
   }
 }

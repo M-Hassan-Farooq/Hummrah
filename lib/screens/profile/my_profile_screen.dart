@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/profile_repository.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/profile_header.dart';
 import '../safety/emergency_contacts_screen.dart';
 import '../settings/privacy_security_screen.dart';
@@ -16,32 +18,15 @@ class MyProfileScreen extends StatelessWidget {
   const MyProfileScreen({super.key});
 
   Future<void> _confirmLogout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.background,
-        title: const Text('Log out?'),
-        content: const Text(
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: AppStrings.logoutTitle,
+      message:
           'You will return to the login screen and in-memory changes will be cleared.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              minimumSize: const Size(88, 40),
-            ),
-            child: const Text('Log out'),
-          ),
-        ],
-      ),
+      confirmLabel: AppStrings.logout,
     );
 
-    if (confirmed == true && context.mounted) {
+    if (confirmed && context.mounted) {
       context.read<ProfileRepository>().clearState();
       context.read<RideRepository>().resetState();
       Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
@@ -66,12 +51,17 @@ class MyProfileScreen extends StatelessWidget {
         ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.horizontalPadding,
-            vertical: 16,
-          ),
-          children: [
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () => Future<void>.delayed(const Duration(milliseconds: 280)),
+          child: ListView(
+            key: const PageStorageKey<String>('profile_scroll'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.horizontalPadding,
+              vertical: AppTheme.space16,
+            ),
+            children: [
             ProfileHeader(
               user: user,
               showCameraBadge: true,
@@ -135,8 +125,11 @@ class MyProfileScreen extends StatelessWidget {
                   const Divider(color: AppColors.accent, height: 1),
                   _ProfileMenuTile(
                     icon: Icons.directions_car_outlined,
-                    title: 'Vehicle Details',
-                    subtitle: profileRepo.myVehicle?.makeModel ?? 'Not added yet',
+                    title: profileRepo.myVehicle == null
+                        ? 'Add Vehicle Details'
+                        : 'Vehicle Details',
+                    subtitle: profileRepo.myVehicle?.makeModel ??
+                        'Add your vehicle information',
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
@@ -211,6 +204,7 @@ class MyProfileScreen extends StatelessWidget {
             const SizedBox(height: 12),
           ],
         ),
+      ),
       ),
     );
   }

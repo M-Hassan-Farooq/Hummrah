@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/profile_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/emergency_contact.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/primary_button.dart';
 
@@ -72,7 +75,8 @@ class EmergencyContactsScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+            child: const Text(AppStrings.cancel),
           ),
           ElevatedButton(
             onPressed: () {
@@ -80,8 +84,8 @@ class EmergencyContactsScreen extends StatelessWidget {
                 Navigator.pop(dialogContext, true);
               }
             },
-            style: ElevatedButton.styleFrom(minimumSize: const Size(88, 40)),
-            child: const Text('Save'),
+            style: ElevatedButton.styleFrom(minimumSize: const Size(88, 48)),
+            child: const Text(AppStrings.save),
           ),
         ],
       ),
@@ -96,9 +100,9 @@ class EmergencyContactsScreen extends StatelessWidget {
           relationship: relationCtrl.text,
         );
         if (error != null) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(error)));
+          AppSnackbar.showError(context, error);
+        } else {
+          AppSnackbar.showSuccess(context, 'Emergency contact added.');
         }
       } else {
         repo.updateEmergencyContact(
@@ -214,15 +218,25 @@ class EmergencyContactsScreen extends StatelessWidget {
                                 ),
                                 IconButton(
                                   tooltip: 'Delete contact',
-                                  onPressed: () {
+                                  onPressed: () async {
+                                    final confirmed = await ConfirmDialog.show(
+                                      context,
+                                      title: AppStrings.deleteContactTitle,
+                                      message: AppStrings.deleteContactMessage,
+                                      confirmLabel: AppStrings.delete,
+                                    );
+                                    if (!confirmed || !context.mounted) return;
                                     repo.deleteEmergencyContact(contact.id);
-                                    ScaffoldMessenger.of(context)
-                                      ..hideCurrentSnackBar()
-                                      ..showSnackBar(
-                                        const SnackBar(
-                                          content: Text('Contact removed.'),
-                                        ),
-                                      );
+                                    AppSnackbar.showSuccess(
+                                      context,
+                                      'Contact removed.',
+                                      actionLabel: AppStrings.undo,
+                                      onAction: () => repo.addEmergencyContact(
+                                        name: contact.name,
+                                        phone: contact.phone,
+                                        relationship: contact.relationship,
+                                      ),
+                                    );
                                   },
                                   icon: const Icon(
                                     Icons.delete_outline_rounded,

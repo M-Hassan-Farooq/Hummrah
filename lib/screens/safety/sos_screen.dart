@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../data/mock_data.dart';
 import '../../data/profile_repository.dart';
 import '../../models/ride.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/formatters.dart';
+import '../../widgets/app_snackbar.dart';
 
-/// Mock SOS confirmation screen showing notified contacts and emergency dial buttons.
+/// SOS confirmation screen showing emergency dial buttons.
 class SosScreen extends StatelessWidget {
   const SosScreen({
     super.key,
@@ -17,13 +18,15 @@ class SosScreen extends StatelessWidget {
 
   Future<void> _callEmergency(BuildContext context, String number) async {
     final uri = Uri(scheme: 'tel', path: number);
-    final launched = await launchUrl(uri);
-    if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('Could not open dialer for $number.')),
-        );
+    try {
+      final launched = await launchUrl(uri);
+      if (!launched && context.mounted) {
+        AppSnackbar.showError(context, 'Could not open dialer for $number.');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        AppSnackbar.showError(context, 'Could not open dialer for $number.');
+      }
     }
   }
 
@@ -134,7 +137,7 @@ class SosScreen extends StatelessWidget {
             const SizedBox(height: 20),
 
             const Text(
-              'Contacts notified (mock)',
+              'Emergency contacts',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,

@@ -1,40 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../data/connectivity_service.dart';
 import '../../data/profile_repository.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
 
 /// App preferences: notification toggles, language placeholder, About, Terms, Logout.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   Future<void> _confirmLogout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.background,
-        title: const Text('Log out?'),
-        content: const Text(
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: AppStrings.logoutTitle,
+      message:
           'You will be returned to the login screen and in-memory changes will be cleared.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              minimumSize: const Size(88, 40),
-            ),
-            child: const Text('Log out'),
-          ),
-        ],
-      ),
+      confirmLabel: AppStrings.logout,
     );
 
-    if (confirmed == true && context.mounted) {
+    if (confirmed && context.mounted) {
       context.read<ProfileRepository>().clearState();
       context.read<RideRepository>().resetState();
       Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
@@ -61,6 +48,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profileRepo = context.watch<ProfileRepository>();
+    final connectivity = context.watch<ConnectivityService>();
 
     return Scaffold(
       appBar: AppBar(
@@ -149,13 +137,10 @@ class SettingsScreen extends StatelessWidget {
                               onTap: () {
                                 profileRepo.setLanguage(lang);
                                 Navigator.pop(sheetContext);
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    SnackBar(
-                                      content: Text('Language set to $lang (placeholder).'),
-                                    ),
-                                  );
+                                AppSnackbar.showInfo(
+                                  context,
+                                  'Language set to $lang (placeholder).',
+                                );
                               },
                             );
                           }).toList(),
@@ -186,7 +171,7 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => _showInfoDialog(
                     context,
                     'About ${AppTheme.appName}',
-                    '${AppTheme.appName} v1.0.0\n${AppTheme.appTagline}\n\nThis is a front-end demo app using in-memory mock data.',
+                    '${AppTheme.appName} v1.0.0\n${AppTheme.appTagline}',
                   ),
                 ),
                 const Divider(color: AppColors.accent, height: 1),
@@ -199,6 +184,36 @@ class SettingsScreen extends StatelessWidget {
                     'Terms & Conditions',
                     'By using RideShare, you agree to share rides respectfully, verify pickup PINs before departure, and follow local traffic laws.',
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            const Text(
+              AppStrings.networkTestingTitle,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppTheme.space8),
+            _SettingCard(
+              children: [
+                SwitchListTile(
+                  title: const Text(AppStrings.simulateOfflineLabel),
+                  subtitle: const Text(AppStrings.simulateOfflineSub),
+                  value: connectivity.isOffline,
+                  activeThumbColor: AppColors.primary,
+                  onChanged: connectivity.setOffline,
+                ),
+                const Divider(color: AppColors.accent, height: 1),
+                SwitchListTile(
+                  title: const Text(AppStrings.simulateErrorLabel),
+                  subtitle: const Text(AppStrings.simulateErrorSub),
+                  value: connectivity.simulateError,
+                  activeThumbColor: AppColors.primary,
+                  onChanged: connectivity.setSimulateError,
                 ),
               ],
             ),

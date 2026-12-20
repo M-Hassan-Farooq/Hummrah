@@ -37,4 +37,38 @@ class Ride {
   final bool womenOnly;
 
   bool get isFull => seatsLeft <= 0;
+
+  factory Ride.fromJson(Map<String, dynamic> json, {required User driver}) {
+    final statusName = (json['status'] as String?) ?? 'upcoming';
+    final parsedStatus = RideStatus.values.firstWhere(
+      (s) => s.name == statusName,
+      orElse: () => RideStatus.upcoming,
+    );
+    return Ride(
+      id: json['id'] as String,
+      driver: driver,
+      from: (json['from_location'] as String?) ?? '',
+      to: (json['to_location'] as String?) ?? '',
+      dateTime: DateTime.parse(json['departure_time'] as String),
+      totalSeats: (json['total_seats'] as num?)?.toInt() ?? 1,
+      seatsLeft: (json['seats_left'] as num?)?.toInt() ?? 0,
+      pricePerSeat: (json['price_per_seat'] as num?)?.toInt() ?? 0,
+      notes: (json['notes'] as String?) ?? '',
+      status: parsedStatus,
+      womenOnly: (json['women_only'] as bool?) ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'driver_id': driver.id,
+        'from_location': from,
+        'to_location': to,
+        'departure_time': dateTime.toIso8601String(),
+        'total_seats': totalSeats,
+        'seats_left': seatsLeft,
+        'price_per_seat': pricePerSeat,
+        'notes': notes,
+        'status': status.name,
+        'women_only': womenOnly,
+      };
 }

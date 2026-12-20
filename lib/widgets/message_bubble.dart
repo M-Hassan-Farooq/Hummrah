@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../data/mock_data.dart';
+import '../utils/formatters.dart';
 import '../models/chat_message.dart';
 import '../theme/app_theme.dart';
 

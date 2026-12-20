@@ -1,3 +1,6 @@
+# Supabase local config
+lib/config/supabase_config.dart
+
 # Miscellaneous
 *.class
 *.log

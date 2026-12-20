@@ -1,5 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../data/profile_repository.dart';
+import '../data/ride_repository.dart';
+import '../data/supabase_service.dart';
 import '../theme/app_theme.dart';
 
 /// Splash screen showing the app logo, name, and tagline with a subtle
@@ -41,10 +45,21 @@ class _SplashScreenState extends State<SplashScreen>
 
     _animationController.forward();
 
-    // Auto-navigate to Login after ~2.5 seconds
-    _navigationTimer = Timer(const Duration(milliseconds: 2500), () {
+    // Auto-navigate to Home if signed in, otherwise Login after ~2.5 seconds
+    _navigationTimer = Timer(const Duration(milliseconds: 2500), () async {
       if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/login');
+      if (SupabaseService.currentAuthUser != null) {
+        final profileRepo = context.read<ProfileRepository>();
+        await profileRepo.loadFromSupabase();
+        await context.read<RideRepository>().loadFromSupabase(
+              currentUser: profileRepo.currentUser,
+              knownUsers: profileRepo.allUsers,
+            );
+        if (!mounted) return;
+        Navigator.pushReplacementNamed(context, '/home');
+      } else {
+        Navigator.pushReplacementNamed(context, '/login');
+      }
     });
   }
 

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../data/mock_data.dart';
+import '../../utils/formatters.dart';
 import '../../data/profile_repository.dart';
 import '../../data/ride_repository.dart';
 import '../../models/ride.dart';
@@ -64,20 +64,29 @@ class _HistoryList extends StatelessWidget {
     final rides =
         asDriver ? rideRepo.myPastDriverRides : rideRepo.myPastPassengerRides;
 
-    if (rides.isEmpty) {
-      return EmptyState(
-        icon: Icons.history_rounded,
-        title: asDriver ? 'No past driver rides' : 'No past passenger rides',
-        subtitle:
-            'Completed and cancelled rides will appear here so you can review them.',
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.horizontalPadding,
-        vertical: 16,
-      ),
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => Future<void>.delayed(const Duration(milliseconds: 280)),
+      child: rides.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                EmptyState(
+                  icon: Icons.history_rounded,
+                  title: asDriver
+                      ? 'No past driver rides'
+                      : 'No past passenger rides',
+                  subtitle:
+                      'Completed and cancelled rides will appear here so you can review them.',
+                ),
+              ],
+            )
+          : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.horizontalPadding,
+                vertical: AppTheme.space16,
+              ),
       itemCount: rides.length,
       separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
@@ -157,6 +166,7 @@ class _HistoryList extends StatelessWidget {
           ),
         );
       },
+    ),
     );
   }
 

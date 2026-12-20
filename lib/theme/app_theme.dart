@@ -28,10 +28,18 @@ class AppTheme {
   static const String appName = 'RideShare';
   static const String appTagline = 'Share rides, save fuel, travel together';
 
-  // Consistent spacing and corner radius
+  // Consistent spacing scale (8/12/16/24) and corner radius
+  static const double space8 = 8.0;
+  static const double space12 = 12.0;
+  static const double space16 = 16.0;
+  static const double space24 = 24.0;
   static const double borderRadius = 14.0;
+  static const double cardElevation = 0.0;
   static const double horizontalPadding = 24.0;
   static const double maxFormWidth = 440.0;
+
+  static Color get textMutedAccessible =>
+      AppColors.textPrimary.withValues(alpha: 0.78);
 
   static ThemeData get lightTheme {
     final colorScheme = ColorScheme.fromSeed(
@@ -53,6 +61,15 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
       dividerColor: AppColors.accent,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -63,25 +80,34 @@ class AppTheme {
       iconTheme: const IconThemeData(
         color: AppColors.accent,
       ),
-      textTheme: const TextTheme(
-        headlineMedium: TextStyle(
+      textTheme: TextTheme(
+        headlineMedium: const TextStyle(
           fontSize: 28,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
           letterSpacing: -0.5,
         ),
-        titleLarge: TextStyle(
+        titleLarge: const TextStyle(
           fontSize: 22,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
-        bodyLarge: TextStyle(
+        titleMedium: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ),
+        bodyLarge: const TextStyle(
           fontSize: 16,
           color: AppColors.textPrimary,
         ),
-        bodyMedium: TextStyle(
+        bodyMedium: const TextStyle(
           fontSize: 14,
           color: AppColors.textPrimary,
+        ),
+        bodySmall: TextStyle(
+          fontSize: 12,
+          color: textMutedAccessible,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -160,6 +186,8 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
+          minimumSize: WidgetStateProperty.all(const Size(48, 48)),
+          tapTargetSize: MaterialTapTargetSize.padded,
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.pressed) ||
                 states.contains(WidgetState.hovered)) {
@@ -176,6 +204,12 @@ class AppTheme {
               fontWeight: FontWeight.w600,
             ),
           ),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
         ),
       ),
       checkboxTheme: CheckboxThemeData(

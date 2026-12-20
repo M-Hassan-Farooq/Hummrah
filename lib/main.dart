@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'config/supabase_config.dart';
 import 'data/chat_repository.dart';
+import 'data/connectivity_service.dart';
 import 'data/notification_repository.dart';
 import 'data/profile_repository.dart';
 import 'data/ride_repository.dart';
@@ -9,14 +12,16 @@ import 'models/signup_data.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/signup/signup_account_screen.dart';
-import 'screens/signup/signup_cnic_screen.dart';
-import 'screens/signup/signup_license_screen.dart';
 import 'screens/signup/signup_phone_otp_screen.dart';
-import 'screens/signup/signup_success_screen.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    anonKey: SupabaseConfig.anonKey,
+  );
   runApp(const RideShareApp());
 }
 
@@ -27,6 +32,7 @@ class RideShareApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => ConnectivityService()),
         ChangeNotifierProvider(create: (_) => ProfileRepository()),
         ChangeNotifierProvider(create: (_) => NotificationRepository()),
         ChangeNotifierProvider(create: (_) => ChatRepository()),
@@ -37,15 +43,15 @@ class RideShareApp extends StatelessWidget {
             final repo = rideRepo ?? RideRepository();
 
             repo.isUserBlocked = (userId) => profileRepo.isBlocked(userId);
-            if (repo.currentUser.id == profileRepo.currentUser.id &&
-                (repo.currentUser.name != profileRepo.currentUser.name ||
+            if (repo.currentUser.id != profileRepo.currentUser.id ||
+                repo.currentUser.name != profileRepo.currentUser.name ||
                     repo.currentUser.phone != profileRepo.currentUser.phone ||
                     repo.currentUser.photoPath !=
                         profileRepo.currentUser.photoPath ||
                     repo.currentUser.verified !=
                         profileRepo.currentUser.verified ||
                     repo.currentUser.ratingAverage !=
-                        profileRepo.currentUser.ratingAverage)) {
+                        profileRepo.currentUser.ratingAverage) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 repo.updateCurrentUser(profileRepo.currentUser);
               });
@@ -156,21 +162,6 @@ class RideShareApp extends StatelessWidget {
             case '/signup/phone':
               return MaterialPageRoute<void>(
                 builder: (_) => SignupPhoneOtpScreen(signupData: signupData),
-                settings: settings,
-              );
-            case '/signup/cnic':
-              return MaterialPageRoute<void>(
-                builder: (_) => SignupCnicScreen(signupData: signupData),
-                settings: settings,
-              );
-            case '/signup/license':
-              return MaterialPageRoute<void>(
-                builder: (_) => SignupLicenseScreen(signupData: signupData),
-                settings: settings,
-              );
-            case '/signup/success':
-              return MaterialPageRoute<void>(
-                builder: (_) => SignupSuccessScreen(signupData: signupData),
                 settings: settings,
               );
             default:

@@ -1,0 +1,17 @@
+import 'package:flutter/material.dart';
+
+/// Dismisses the active keyboard when tapping outside form fields.
+class DismissKeyboard extends StatelessWidget {
+  const DismissKeyboard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: child,
+    );
+  }
+}

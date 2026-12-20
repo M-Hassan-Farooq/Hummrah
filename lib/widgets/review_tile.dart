@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../data/mock_data.dart';
+import '../utils/formatters.dart';
 import '../models/review.dart';
 import '../theme/app_theme.dart';
 import 'rating_stars.dart';

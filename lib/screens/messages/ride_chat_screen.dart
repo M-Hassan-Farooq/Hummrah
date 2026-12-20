@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/chat_repository.dart';
-import '../../data/mock_data.dart';
+import '../../utils/formatters.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/ride.dart';
 import '../../models/user.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
 import '../../widgets/chat_input_bar.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/message_bubble.dart';
 import 'participants_sheet.dart';
@@ -76,16 +79,6 @@ class _RideChatScreenState extends State<RideChatScreen> {
     return Formatters.formatDate(dt);
   }
 
-  User _pickAutoResponder(RideRepository rideRepo, Ride ride) {
-    final meId = rideRepo.currentUser.id;
-    final participants = rideRepo.participantsForRide(ride.id);
-    for (final user in participants) {
-      if (user.id != meId) return user;
-    }
-    // Fallback mock participant when driver sends a message before accepting anyone.
-    return MockData.userAyesha;
-  }
-
   void _handleSend(String text, Ride ride) {
     final rideRepo = context.read<RideRepository>();
     final chatRepo = context.read<ChatRepository>();
@@ -97,12 +90,6 @@ class _RideChatScreenState extends State<RideChatScreen> {
     );
     _scrollToBottom();
 
-    // Schedule a friendly mock reply ~2 seconds later.
-    final responder = _pickAutoResponder(rideRepo, ride);
-    chatRepo.scheduleAutoReply(
-      rideId: ride.id,
-      responder: responder,
-    );
   }
 
   void _showReportSheet() {
@@ -140,15 +127,19 @@ class _RideChatScreenState extends State<RideChatScreen> {
                       color: AppColors.error,
                     ),
                   ),
-                  onTap: () {
+                  onTap: () async {
                     Navigator.pop(sheetContext);
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Text('Message reported for review.'),
-                        ),
-                      );
+                    final confirmed = await ConfirmDialog.show(
+                      context,
+                      title: AppStrings.reportMessageTitle,
+                      message: AppStrings.reportMessageBody,
+                      confirmLabel: 'Report',
+                    );
+                    if (!confirmed || !context.mounted) return;
+                    AppSnackbar.showInfo(
+                      context,
+                      'Message reported for review.',
+                    );
                   },
                 ),
               ],

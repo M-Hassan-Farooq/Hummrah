@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 import '../../data/profile_repository.dart';
 import '../../models/user.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
+import '../../widgets/dismiss_keyboard.dart';
 import '../../widgets/primary_button.dart';
 
 /// Screen to report a user for a safety or policy violation.
@@ -29,6 +32,7 @@ class _ReportUserScreenState extends State<ReportUserScreen> {
 
   String _selectedReason = _reasons.first;
   final _detailsController = TextEditingController();
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -36,37 +40,57 @@ class _ReportUserScreenState extends State<ReportUserScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _handleBack() async {
+    if (_detailsController.text.trim().isNotEmpty) {
+      final discard = await ConfirmDialog.confirmDiscard(context);
+      if (!discard || !mounted) return;
+    }
+    Navigator.pop(context);
+  }
+
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _isSubmitting = true);
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+    if (!mounted) return;
+
     context.read<ProfileRepository>().reportUser(
           reportedUserId: widget.reportedUser.id,
           reason: _selectedReason,
           details: _detailsController.text.trim(),
         );
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Report submitted against ${widget.reportedUser.name}. Thank you for keeping RideShare safe.',
-          ),
-        ),
-      );
+    setState(() => _isSubmitting = false);
+    AppSnackbar.showSuccess(
+      context,
+      'Report submitted against ${widget.reportedUser.name}. Thank you for keeping RideShare safe.',
+    );
     Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Report User',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: _handleBack,
+            tooltip: 'Back',
+          ),
+          title: const Text(
+            'Report User',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
-      ),
-      body: SafeArea(
+        body: DismissKeyboard(
+          child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.symmetric(
             horizontal: AppTheme.horizontalPadding,
@@ -87,10 +111,14 @@ class _ReportUserScreenState extends State<ReportUserScreen> {
                 final isSelected = _selectedReason == reason;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color: AppColors.softSurface,
-                    borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-                    child: InkWell(
+                  child: Semantics(
+                    inMutuallyExclusiveGroup: true,
+                    selected: isSelected,
+                    label: reason,
+                    child: Material(
+                      color: AppColors.softSurface,
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      child: InkWell(
                       borderRadius: BorderRadius.circular(AppTheme.borderRadius),
                       onTap: () => setState(() => _selectedReason = reason),
                       child: Container(
@@ -132,27 +160,33 @@ class _ReportUserScreenState extends State<ReportUserScreen> {
                       ),
                     ),
                   ),
+                  ),
                 );
               },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppTheme.space16),
             TextField(
               controller: _detailsController,
               maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
               decoration: const InputDecoration(
                 labelText: 'Additional Details (Optional)',
                 hintText: 'Tell us what happened...',
                 alignLabelWithHint: true,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppTheme.space24),
             PrimaryButton(
               text: 'Submit Report',
+              isLoading: _isSubmitting,
               onPressed: _submit,
             ),
           ],
         ),
       ),
+    ),
+    ),
     );
   }
 }

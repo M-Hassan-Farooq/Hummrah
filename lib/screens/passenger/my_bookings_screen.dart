@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../data/mock_data.dart';
+import '../../utils/formatters.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/ride_request.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/status_chip.dart';
 import 'ride_details_screen.dart';
@@ -96,24 +99,35 @@ class _BookingsTabList extends StatelessWidget {
     }
   }
 
+  Future<void> _onRefresh() async {
+    await Future<void>.delayed(const Duration(milliseconds: 280));
+  }
+
   @override
   Widget build(BuildContext context) {
     final repo = context.watch<RideRepository>();
     final requests = repo.myRequestsByStatus(status);
 
-    if (requests.isEmpty) {
-      return EmptyState(
-        icon: Icons.confirmation_number_outlined,
-        title: _emptyTitle,
-        subtitle: _emptySubtitle,
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.horizontalPadding,
-        vertical: 16,
-      ),
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: _onRefresh,
+      child: requests.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                EmptyState(
+                  icon: Icons.confirmation_number_outlined,
+                  title: _emptyTitle,
+                  subtitle: _emptySubtitle,
+                ),
+              ],
+            )
+          : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.horizontalPadding,
+                vertical: AppTheme.space16,
+              ),
       itemCount: requests.length,
       separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
@@ -224,26 +238,32 @@ class _BookingsTabList extends StatelessWidget {
                     ),
                   ],
                   if (status == RequestStatus.pending) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppTheme.space12),
                     Align(
-                      alignment: Alignment.centerRight,
+                      alignment: AlignmentDirectional.centerEnd,
                       child: OutlinedButton(
-                        onPressed: () {
+                        onPressed: () async {
+                          final confirmed = await ConfirmDialog.show(
+                            context,
+                            title: AppStrings.cancelRequestTitle,
+                            message: AppStrings.cancelRequestMessage,
+                            confirmLabel: AppStrings.confirm,
+                          );
+                          if (!confirmed || !context.mounted) return;
                           final error = repo.cancelRequest(request.id);
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  error ?? 'Request cancelled.',
-                                ),
-                              ),
+                          if (error != null) {
+                            AppSnackbar.showError(context, error);
+                          } else {
+                            AppSnackbar.showSuccess(
+                              context,
+                              'Request cancelled.',
                             );
+                          }
                         },
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.error,
                           side: const BorderSide(color: AppColors.error),
-                          minimumSize: const Size(0, 38),
+                          minimumSize: const Size(120, 48),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(
                               AppTheme.borderRadius,
@@ -263,6 +283,7 @@ class _BookingsTabList extends StatelessWidget {
           ),
         );
       },
+    ),
     );
   }
 }

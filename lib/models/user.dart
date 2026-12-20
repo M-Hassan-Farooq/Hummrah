@@ -34,6 +34,38 @@ class User {
   /// Backwards-compatible alias for [ratingAverage].
   double get rating => ratingAverage;
 
+  factory User.fromJson(Map<String, dynamic> json) {
+    final avg = (json['rating_average'] as num?)?.toDouble() ?? 0.0;
+    return User(
+      id: json['id'] as String,
+      name: (json['name'] as String?) ?? '',
+      phone: (json['phone'] as String?) ?? '',
+      email: (json['email'] as String?) ?? '',
+      rating: avg,
+      ratingAverage: avg,
+      ratingCount: (json['rating_count'] as num?)?.toInt() ?? 0,
+      completedRides: (json['completed_rides'] as num?)?.toInt() ?? 0,
+      bio: (json['bio'] as String?) ?? '',
+      gender: (json['gender'] as String?) ?? 'Prefer not to say',
+      verified: (json['verified'] as bool?) ?? false,
+      photoPath: json['photo_url'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'phone': phone,
+        'email': email,
+        'bio': bio,
+        'gender': gender,
+        'verified': verified,
+        'rating_average': ratingAverage,
+        'rating_count': ratingCount,
+        'completed_rides': completedRides,
+        'photo_url': photoPath,
+      };
+
   User copyWith({
     String? name,
     String? phone,

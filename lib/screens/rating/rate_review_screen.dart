@@ -4,6 +4,9 @@ import '../../data/profile_repository.dart';
 import '../../data/ride_repository.dart';
 import '../../models/user.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
+import '../../widgets/dismiss_keyboard.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/rating_stars.dart';
 
@@ -36,6 +39,7 @@ class _RateReviewScreenState extends State<RateReviewScreen> {
   int _selectedRating = 0;
   final Set<String> _selectedTags = {};
   final _commentController = TextEditingController();
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -43,15 +47,29 @@ class _RateReviewScreenState extends State<RateReviewScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  bool get _isDirty =>
+      _selectedRating > 0 ||
+      _selectedTags.isNotEmpty ||
+      _commentController.text.trim().isNotEmpty;
+
+  Future<void> _handleBack() async {
+    if (_isDirty) {
+      final discard = await ConfirmDialog.confirmDiscard(context);
+      if (!discard || !mounted) return;
+    }
+    Navigator.pop(context);
+  }
+
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
     if (_selectedRating == 0) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Please select a star rating first.')),
-        );
+      AppSnackbar.showError(context, 'Please select a star rating first.');
       return;
     }
+
+    setState(() => _isSubmitting = true);
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+    if (!mounted) return;
 
     final profileRepo = context.read<ProfileRepository>();
     final rideRepo = context.read<RideRepository>();
@@ -64,10 +82,9 @@ class _RateReviewScreenState extends State<RateReviewScreen> {
       comment: _commentController.text.trim(),
     );
 
+    setState(() => _isSubmitting = false);
     if (error != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error)));
+      AppSnackbar.showError(context, error);
       return;
     }
 
@@ -75,11 +92,10 @@ class _RateReviewScreenState extends State<RateReviewScreen> {
     final updatedMe = profileRepo.currentUser;
     rideRepo.updateCurrentUser(updatedMe);
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('Thanks for rating ${widget.targetUser.name}!')),
-      );
+    AppSnackbar.showSuccess(
+      context,
+      'Thanks for rating ${widget.targetUser.name}!',
+    );
     Navigator.pop(context, true);
   }
 
@@ -91,18 +107,29 @@ class _RateReviewScreenState extends State<RateReviewScreen> {
       targetUserId: widget.targetUser.id,
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Rate & Review',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: _handleBack,
+            tooltip: 'Back',
+          ),
+          title: const Text(
+            'Rate & Review',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
+        body: DismissKeyboard(
+          child: SafeArea(
+            child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(
             horizontal: AppTheme.horizontalPadding,
             vertical: 20,
@@ -250,16 +277,18 @@ class _RateReviewScreenState extends State<RateReviewScreen> {
                   controller: _commentController,
                   maxLines: 3,
                   textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(
                     labelText: 'Comment (Optional)',
                     hintText: 'Share a short note about the ride...',
                     alignLabelWithHint: true,
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppTheme.space24),
 
                 PrimaryButton(
                   text: 'Submit Review',
+                  isLoading: _isSubmitting,
                   onPressed: _submit,
                 ),
               ],
@@ -267,6 +296,8 @@ class _RateReviewScreenState extends State<RateReviewScreen> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }

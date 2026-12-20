@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../data/mock_data.dart';
+import '../../utils/formatters.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/ride_request.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/status_chip.dart';
 import '../profile/public_profile_screen.dart';
@@ -46,12 +49,16 @@ class RideRequestsScreen extends StatelessWidget {
         ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.horizontalPadding,
-            vertical: 16,
-          ),
-          children: [
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () => Future<void>.delayed(const Duration(milliseconds: 280)),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.horizontalPadding,
+              vertical: AppTheme.space16,
+            ),
+            children: [
             // Ride summary card
             Container(
               padding: const EdgeInsets.all(16),
@@ -123,29 +130,32 @@ class RideRequestsScreen extends StatelessWidget {
                     rideIsFull: ride.isFull,
                     onAccept: () {
                       final error = repo.acceptRequest(request.id);
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              error ??
-                                  'Accepted ${request.passenger.name}\'s request.',
-                            ),
-                          ),
+                      if (error != null) {
+                        AppSnackbar.showError(context, error);
+                      } else {
+                        AppSnackbar.showSuccess(
+                          context,
+                          'Accepted ${request.passenger.name}\'s request.',
                         );
+                      }
                     },
-                    onReject: () {
+                    onReject: () async {
+                      final confirmed = await ConfirmDialog.show(
+                        context,
+                        title: AppStrings.rejectRequestTitle,
+                        message: AppStrings.rejectRequestMessage,
+                        confirmLabel: 'Reject',
+                      );
+                      if (!confirmed || !context.mounted) return;
                       final error = repo.rejectRequest(request.id);
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              error ??
-                                  'Rejected ${request.passenger.name}\'s request.',
-                            ),
-                          ),
+                      if (error != null) {
+                        AppSnackbar.showError(context, error);
+                      } else {
+                        AppSnackbar.showInfo(
+                          context,
+                          'Rejected ${request.passenger.name}\'s request.',
                         );
+                      }
                     },
                   ),
                 );
@@ -153,6 +163,7 @@ class RideRequestsScreen extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

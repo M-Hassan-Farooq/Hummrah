@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../data/mock_data.dart';
+import '../utils/formatters.dart';
 import '../models/ride.dart';
 import '../theme/app_theme.dart';
 import 'status_chip.dart';
@@ -100,26 +100,26 @@ class RideCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        Formatters.formatPrice(ride.pricePerSeat),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          Formatters.formatPrice(ride.pricePerSeat),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
                         ),
-                      ),
-                      const Text(
-                        'per seat',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textHint,
+                        Text(
+                          'per seat',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textMutedAccessible,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -165,60 +165,67 @@ class RideCard extends StatelessWidget {
               ),
 
               if (showDriver || showStatusChip || pendingCount > 0 || trailingBadge != null) ...[
-                const SizedBox(height: 10),
-                Row(
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (showDriver) ...[
-                      CircleAvatar(
-                        radius: 13,
-                        backgroundColor: AppColors.primary,
-                        child: Text(
-                          ride.driver.name.isNotEmpty
-                              ? ride.driver.name[0].toUpperCase()
-                              : '?',
-                          style: const TextStyle(
-                            color: AppColors.onPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                      Hero(
+                        tag: 'ride_driver_${ride.id}',
+                        child: CircleAvatar(
+                          radius: 14,
+                          backgroundColor: AppColors.primary,
+                          child: Text(
+                            ride.driver.name.isNotEmpty
+                                ? ride.driver.name[0].toUpperCase()
+                                : '?',
+                            style: const TextStyle(
+                              color: AppColors.onPrimary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          ride.driver.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const Icon(
-                        Icons.star_rounded,
-                        size: 16,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: 2),
                       Text(
-                        ride.driver.rating.toStringAsFixed(1),
+                        ride.driver.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
                         ),
                       ),
-                    ] else
-                      const Spacer(),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            ride.driver.rating.toStringAsFixed(1),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (showStatusChip) ...[
-                      const SizedBox(width: 8),
                       if (ride.status == RideStatus.upcoming)
                         StatusChip.upcoming()
                       else if (ride.status == RideStatus.active)
                         const StatusChip(
                           label: 'Active',
+                          icon: Icons.directions_car_rounded,
                           backgroundColor: AppColors.primary,
                           textColor: AppColors.onPrimary,
                         )
@@ -227,26 +234,21 @@ class RideCard extends StatelessWidget {
                       else
                         StatusChip.cancelled(),
                     ],
-                    if (ride.womenOnly) ...[
-                      const SizedBox(width: 6),
+                    if (ride.womenOnly)
                       const StatusChip(
                         label: 'Women-only',
+                        icon: Icons.female_rounded,
                         backgroundColor: AppColors.background,
-                        textColor: AppColors.secondary,
+                        textColor: AppColors.primary,
                       ),
-                    ],
-                    if (pendingCount > 0) ...[
-                      const SizedBox(width: 8),
+                    if (pendingCount > 0)
                       StatusChip(
                         label: '$pendingCount pending',
+                        icon: Icons.pending_actions_rounded,
                         backgroundColor: AppColors.primary,
                         textColor: AppColors.onPrimary,
                       ),
-                    ],
-                    if (trailingBadge != null) ...[
-                      const SizedBox(width: 8),
-                      trailingBadge!,
-                    ],
+                    if (trailingBadge != null) trailingBadge!,
                   ],
                 ),
               ],

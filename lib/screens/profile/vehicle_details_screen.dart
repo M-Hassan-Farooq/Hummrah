@@ -4,10 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../data/profile_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/vehicle.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/dismiss_keyboard.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/permission_helper.dart';
 import '../../widgets/primary_button.dart';
 
 /// Allows a driver to add, edit, or remove their vehicle details.
@@ -65,13 +70,17 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
       if (picked != null && mounted) {
         setState(() => _photoPath = picked.path);
       }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        await PermissionHelper.handlePickerException(
+          context,
+          e,
+          ImageSource.gallery,
+        );
+      }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('Could not pick car photo.')),
-          );
+        AppSnackbar.showError(context, 'Could not pick car photo.');
       }
     }
   }
@@ -89,11 +98,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
     context.read<ProfileRepository>().saveVehicle(vehicle);
     setState(() => _isEditing = false);
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Vehicle details saved!')),
-      );
+    AppSnackbar.showSuccess(context, 'Vehicle details saved!');
   }
 
   @override
@@ -132,114 +137,126 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                 onAction: () => setState(() => _isEditing = true),
               )
             : _isEditing
-                ? SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTheme.horizontalPadding,
-                      vertical: 16,
-                    ),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          GestureDetector(
-                            onTap: _pickPhoto,
-                            child: Container(
-                              height: 150,
-                              decoration: BoxDecoration(
-                                color: AppColors.softSurface,
-                                borderRadius: BorderRadius.circular(
-                                  AppTheme.borderRadius,
-                                ),
-                                border: Border.all(color: AppColors.accent),
-                                image: _photoPath != null &&
-                                        File(_photoPath!).existsSync()
-                                    ? DecorationImage(
-                                        image: FileImage(File(_photoPath!)),
-                                        fit: BoxFit.cover,
-                                      )
-                                    : null,
-                              ),
-                              child: _photoPath != null &&
-                                      File(_photoPath!).existsSync()
-                                  ? null
-                                  : const Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.add_a_photo_outlined,
-                                          size: 32,
-                                          color: AppColors.primary,
-                                        ),
-                                        SizedBox(height: 8),
-                                        Text(
-                                          'Add optional car photo',
-                                          style: TextStyle(
-                                            color: AppColors.textHint,
-                                          ),
-                                        ),
-                                      ],
+                ? DismissKeyboard(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.horizontalPadding,
+                        vertical: AppTheme.space16,
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Semantics(
+                              button: true,
+                              label: 'Add or change car photo',
+                              child: GestureDetector(
+                                onTap: _pickPhoto,
+                                child: Container(
+                                  height: 150,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.softSurface,
+                                    borderRadius: BorderRadius.circular(
+                                      AppTheme.borderRadius,
                                     ),
+                                    border: Border.all(color: AppColors.accent),
+                                    image: _photoPath != null &&
+                                            File(_photoPath!).existsSync()
+                                        ? DecorationImage(
+                                            image: FileImage(File(_photoPath!)),
+                                            fit: BoxFit.cover,
+                                          )
+                                        : null,
+                                  ),
+                                  child: _photoPath != null &&
+                                          File(_photoPath!).existsSync()
+                                      ? null
+                                      : Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            const Icon(
+                                              Icons.add_a_photo_outlined,
+                                              size: 32,
+                                              color: AppColors.primary,
+                                            ),
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              'Add optional car photo',
+                                              style: TextStyle(
+                                                color: AppTheme
+                                                    .textMutedAccessible,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          CustomTextField(
-                            controller: _makeModelCtrl,
-                            label: 'Make & Model',
-                            hint: 'e.g. Honda Civic 2022',
-                            prefixIcon: Icons.directions_car_outlined,
-                            textCapitalization: TextCapitalization.words,
-                            validator: (v) => (v ?? '').trim().isEmpty
-                                ? 'Required'
-                                : null,
-                          ),
-                          const SizedBox(height: 14),
-                          CustomTextField(
-                            controller: _colorCtrl,
-                            label: 'Color',
-                            hint: 'e.g. Pearl White',
-                            prefixIcon: Icons.palette_outlined,
-                            textCapitalization: TextCapitalization.words,
-                            validator: (v) => (v ?? '').trim().isEmpty
-                                ? 'Required'
-                                : null,
-                          ),
-                          const SizedBox(height: 14),
-                          CustomTextField(
-                            controller: _plateCtrl,
-                            label: 'Plate Number',
-                            hint: 'e.g. ICT-22-4812',
-                            prefixIcon: Icons.confirmation_number_outlined,
-                            textCapitalization: TextCapitalization.characters,
-                            validator: (v) => (v ?? '').trim().isEmpty
-                                ? 'Required'
-                                : null,
-                          ),
-                          const SizedBox(height: 14),
-                          CustomTextField(
-                            controller: _seatsCtrl,
-                            label: 'Passenger Seats',
-                            hint: 'e.g. 4',
-                            prefixIcon: Icons.event_seat_outlined,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            validator: (v) {
-                              final n = int.tryParse((v ?? '').trim());
-                              if (n == null || n < 1 || n > 8) {
-                                return 'Enter seats between 1 and 8';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 24),
-                          PrimaryButton(
-                            text: 'Save Vehicle',
-                            onPressed: _save,
-                          ),
-                        ],
+                            const SizedBox(height: AppTheme.space16),
+                            CustomTextField(
+                              controller: _makeModelCtrl,
+                              label: 'Make & Model',
+                              hint: 'e.g. Honda Civic 2022',
+                              prefixIcon: Icons.directions_car_outlined,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.next,
+                              validator: (v) => (v ?? '').trim().isEmpty
+                                  ? 'Required'
+                                  : null,
+                            ),
+                            const SizedBox(height: AppTheme.space16),
+                            CustomTextField(
+                              controller: _colorCtrl,
+                              label: 'Color',
+                              hint: 'e.g. Pearl White',
+                              prefixIcon: Icons.palette_outlined,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.next,
+                              validator: (v) => (v ?? '').trim().isEmpty
+                                  ? 'Required'
+                                  : null,
+                            ),
+                            const SizedBox(height: AppTheme.space16),
+                            CustomTextField(
+                              controller: _plateCtrl,
+                              label: 'Plate Number',
+                              hint: 'e.g. ICT-22-4812',
+                              prefixIcon: Icons.confirmation_number_outlined,
+                              textCapitalization: TextCapitalization.characters,
+                              textInputAction: TextInputAction.next,
+                              validator: (v) => (v ?? '').trim().isEmpty
+                                  ? 'Required'
+                                  : null,
+                            ),
+                            const SizedBox(height: AppTheme.space16),
+                            CustomTextField(
+                              controller: _seatsCtrl,
+                              label: 'Passenger Seats',
+                              hint: 'e.g. 4',
+                              prefixIcon: Icons.event_seat_outlined,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.done,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              validator: (v) {
+                                final n = int.tryParse((v ?? '').trim());
+                                if (n == null || n < 1 || n > 8) {
+                                  return 'Enter seats between 1 and 8';
+                                }
+                                return null;
+                              },
+                              onFieldSubmitted: (_) => _save(),
+                            ),
+                            const SizedBox(height: AppTheme.space24),
+                            PrimaryButton(
+                              text: 'Save Vehicle',
+                              onPressed: _save,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   )
@@ -286,13 +303,16 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
                       ),
                       const SizedBox(height: 20),
                       OutlinedButton.icon(
-                        onPressed: () {
+                        onPressed: () async {
+                          final confirmed = await ConfirmDialog.show(
+                            context,
+                            title: AppStrings.removeVehicleTitle,
+                            message: AppStrings.removeVehicleMessage,
+                            confirmLabel: AppStrings.remove,
+                          );
+                          if (!confirmed || !context.mounted) return;
                           profileRepo.deleteVehicle();
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              const SnackBar(content: Text('Vehicle removed.')),
-                            );
+                          AppSnackbar.showSuccess(context, 'Vehicle removed.');
                         },
                         icon: const Icon(Icons.delete_outline_rounded),
                         label: const Text('Remove Vehicle'),

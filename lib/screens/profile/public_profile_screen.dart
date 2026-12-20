@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../../data/profile_repository.dart';
 import '../../models/user.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/profile_header.dart';
 import '../../widgets/review_tile.dart';
@@ -23,51 +25,29 @@ class PublicProfileScreen extends StatelessWidget {
     final profileRepo = context.read<ProfileRepository>();
     final alreadyBlocked = profileRepo.isBlocked(user.id);
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.background,
-        title: Text(alreadyBlocked ? 'Unblock ${user.name}?' : 'Block ${user.name}?'),
-        content: Text(
-          alreadyBlocked
-              ? '${user.name} will appear in search results again.'
-              : 'Blocked users are hidden from search results and cannot send you ride requests.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-                  alreadyBlocked ? AppColors.primary : AppColors.error,
-              minimumSize: const Size(88, 40),
-            ),
-            child: Text(alreadyBlocked ? 'Unblock' : 'Block'),
-          ),
-        ],
-      ),
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: alreadyBlocked ? 'Unblock ${user.name}?' : 'Block ${user.name}?',
+      message: alreadyBlocked
+          ? '${user.name} will appear in search results again.'
+          : 'Blocked users are hidden from search results and cannot send you ride requests.',
+      confirmLabel: alreadyBlocked ? 'Unblock' : 'Block',
+      isDestructive: !alreadyBlocked,
     );
 
-    if (confirmed == true && context.mounted) {
+    if (confirmed && context.mounted) {
       if (alreadyBlocked) {
         profileRepo.unblockUser(user.id);
+        AppSnackbar.showSuccess(context, '${user.name} unblocked.');
       } else {
         profileRepo.blockUser(user.id);
-      }
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              alreadyBlocked
-                  ? '${user.name} unblocked.'
-                  : '${user.name} blocked and hidden from search.',
-            ),
-          ),
+        AppSnackbar.showInfo(
+          context,
+          '${user.name} blocked and hidden from search.',
+          actionLabel: 'Undo',
+          onAction: () => profileRepo.unblockUser(user.id),
         );
+      }
     }
   }
 

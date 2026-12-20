@@ -2,48 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/profile_repository.dart';
 import '../../data/ride_repository.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../safety/blocked_users_screen.dart';
 
 /// Privacy & Security controls including phone visibility, women-only filter,
-/// blocked users list, and mock account deletion.
+/// blocked users list and account cleanup.
 class PrivacySecurityScreen extends StatelessWidget {
   const PrivacySecurityScreen({super.key});
 
   Future<void> _confirmDeleteAccount(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.background,
-        title: const Text('Delete account?'),
-        content: const Text(
-          'This is a mock action. It will clear your in-memory data and return you to the login screen.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              minimumSize: const Size(88, 40),
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: AppStrings.deleteAccountTitle,
+      message:
+          'This will clear this account data from the app and return you to the login screen.',
+      confirmLabel: AppStrings.delete,
     );
 
-    if (confirmed == true && context.mounted) {
+    if (confirmed && context.mounted) {
       context.read<ProfileRepository>().clearState();
       context.read<RideRepository>().resetState();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Account deleted (mock).')),
-        );
+      AppSnackbar.showInfo(context, 'Account data cleared.');
       Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
     }
   }
@@ -70,7 +52,7 @@ class PrivacySecurityScreen extends StatelessWidget {
           ),
           children: [
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(AppTheme.space16),
               decoration: BoxDecoration(
                 color: AppColors.softSurface,
                 borderRadius: BorderRadius.circular(AppTheme.borderRadius),
