@@ -12,13 +12,18 @@ import '../../widgets/custom_text_field.dart';
 import '../../widgets/dismiss_keyboard.dart';
 import '../../widgets/map_placeholder.dart';
 import '../../widgets/primary_button.dart';
-import '../../widgets/image_upload_card.dart';
 import '../../data/supabase_service.dart';
+import '../../models/driver_license_submission.dart';
+import '../../models/user.dart';
+import '../profile/vehicle_details_screen.dart';
+import '../profile/driver_license_screen.dart';
 import 'my_rides_screen.dart';
 
 /// Driver form for posting a new carpool ride.
 class OfferRideScreen extends StatefulWidget {
-  const OfferRideScreen({super.key});
+  const OfferRideScreen({super.key, this.isCheckingAccess = false});
+
+  final bool isCheckingAccess;
 
   @override
   State<OfferRideScreen> createState() => _OfferRideScreenState();
@@ -42,38 +47,41 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
   bool _showTimeError = false;
   bool _womenOnly = false;
   bool _isSubmitting = false;
-  String? _licensePhotoPath;
   bool _isSavingLicense = false;
-  bool _hasSavedLicense = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _licensePhotoPath = SupabaseService.currentUserLicensePath;
-    _hasSavedLicense = _licensePhotoPath != null;
+  String _extension(String path) {
+    final dot = path.lastIndexOf('.');
+    return dot < 0 ? 'jpg' : path.substring(dot + 1).toLowerCase();
   }
 
-  Future<void> _saveLicense() async {
-    final path = _licensePhotoPath;
+  Future<void> _saveLicense(DriverLicenseSubmission submission) async {
     final user = SupabaseService.currentAuthUser;
-    if (path == null || user == null) return;
+    if (user == null) return;
 
     setState(() => _isSavingLicense = true);
     try {
-      final extension = path.split('.').last;
-      final storagePath = '${user.id}/license.$extension';
-      await SupabaseService.uploadPrivateFile(
+      final frontStoragePath = await SupabaseService.uploadPrivateFile(
         bucket: 'licenses',
-        storagePath: storagePath,
-        localPath: path,
+        storagePath: '${user.id}/license_front.${_extension(submission.frontPhotoPath)}',
+        localPath: submission.frontPhotoPath,
       );
-      await SupabaseService.saveCurrentUserLicense(storagePath);
+      final backPath = submission.backPhotoPath;
+      final backStoragePath = backPath == null
+          ? null
+          : await SupabaseService.uploadPrivateFile(
+              bucket: 'licenses',
+              storagePath: '${user.id}/license_back.${_extension(backPath)}',
+              localPath: backPath,
+            );
+      await context.read<ProfileRepository>().saveDriverLicense(
+            submission,
+            frontStoragePath: frontStoragePath,
+            backStoragePath: backStoragePath,
+          );
       if (!mounted) return;
-      setState(() {
-        _licensePhotoPath = storagePath;
-        _hasSavedLicense = true;
-      });
-      AppSnackbar.showSuccess(context, 'License saved. You can now offer a ride.');
+      setState(() {});
+      AppSnackbar.showSuccess(context, 'License submitted. Ride offers unlock after verification.');
+      Navigator.of(context).pop();
     } catch (e) {
       if (mounted) AppSnackbar.showError(context, e.toString());
     } finally {
@@ -203,9 +211,18 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
     final textTheme = Theme.of(context).textTheme;
 
     final authUser = SupabaseService.currentAuthUser;
-    if (authUser != null &&
-        SupabaseService.currentUserRole == 'passenger' &&
-        !_hasSavedLicense) {
+    final profile = context.watch<ProfileRepository>().currentUser;
+    if (widget.isCheckingAccess) {
+      return Scaffold(
+        appBar: AppBar(title: Text('Offer a Ride'), automaticallyImplyLeading: false),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final canOfferRides =
+        (profile.role == UserRole.driver || profile.role == UserRole.both) &&
+        profile.driverStatus == DriverStatus.verified;
+    if (!canOfferRides) {
+      final isPending = profile.driverStatus == DriverStatus.pending;
       return Scaffold(
         appBar: AppBar(
           title: const Text('Offer a Ride'),
@@ -220,25 +237,73 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Add your driver’s license', style: textTheme.headlineMedium),
+                    Text(
+                      authUser == null
+                          ? 'Sign in to offer rides'
+                          : isPending
+                              ? 'Driver verification pending'
+                              : 'Apply to offer rides',
+                      style: textTheme.headlineMedium,
+                    ),
                     const SizedBox(height: AppTheme.space8),
                     Text(
-                      'A license is required before you can post a ride.',
+                      authUser == null
+                          ? 'Sign in or create an account before offering rides.'
+                          : isPending
+                          ? 'Your license is under review. You can post rides after your driver status is approved.'
+                          : profile.driverStatus == DriverStatus.rejected &&
+                                  (profile.rejectionReason?.isNotEmpty ?? false)
+                              ? 'Your license review needs changes: ${profile.rejectionReason} Submit updated details for another review.'
+                              : 'Submit your license details for review. Ride posting becomes available after approval.',
                       style: textTheme.bodyMedium,
                     ),
                     const SizedBox(height: AppTheme.space16),
-                    ImageUploadCard(
-                      title: 'Driver’s license',
-                      subtitle: 'Take a photo or choose one from your gallery',
-                      imagePath: _licensePhotoPath,
-                      onImageSelected: (path) => setState(() => _licensePhotoPath = path),
-                    ),
-                    const SizedBox(height: AppTheme.space16),
-                    PrimaryButton(
-                      text: 'Save license and continue',
-                      isLoading: _isSavingLicense,
-                      onPressed: _licensePhotoPath == null ? null : _saveLicense,
-                    ),
+                    if (authUser == null)
+                      PrimaryButton(
+                        text: 'Go to login',
+                        onPressed: () => Navigator.pushNamed(context, '/login'),
+                      )
+                    else if (!isPending)
+                      PrimaryButton(
+                        text: context.read<ProfileRepository>().myVehicle == null
+                            ? 'Add vehicle details'
+                            : 'Enter license details',
+                        isLoading: _isSavingLicense,
+                        onPressed: _isSavingLicense
+                            ? null
+                            : () {
+                                final profileRepo =
+                                    context.read<ProfileRepository>();
+                                final vehicle = profileRepo.myVehicle;
+                                if (vehicle == null) {
+                                  Navigator.of(context).push(MaterialPageRoute<void>(
+                                    builder: (_) => VehicleDetailsScreen(
+                                      initialVehicle: vehicle,
+                                      onSave: (savedVehicle) async {
+                                        await profileRepo.saveVehicle(savedVehicle);
+                                        if (!mounted) return;
+                                        Navigator.of(context).pushReplacement(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => DriverLicenseScreen(
+                                              accountName: profileRepo.currentUser.name,
+                                              onSubmit: _saveLicense,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ));
+                                } else {
+                                  Navigator.of(context).push(MaterialPageRoute<void>(
+                                    builder: (_) => DriverLicenseScreen(
+                                      accountName: profile.name,
+                                      initialSubmission: null,
+                                      onSubmit: _saveLicense,
+                                    ),
+                                  ));
+                                }
+                              },
+                      ),
                   ],
                 ),
               ),

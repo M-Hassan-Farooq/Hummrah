@@ -90,7 +90,7 @@ class _RideDetailsScreenState extends State<RideDetailsScreen> {
     final carText = vehicle != null
         ? '${vehicle.makeModel} (${vehicle.color}) · Plate: ${vehicle.plateNumber}'
         : 'Vehicle details pending';
-    final text = 'I am on a RideShare trip!\n'
+    final text = 'I am on a Hummrah trip!\n'
         'Driver: ${ride.driver.name}\n'
         'Car: $carText\n'
         'Route: ${ride.from} → ${ride.to}\n'
@@ -438,7 +438,7 @@ class _RideDetailsScreenState extends State<RideDetailsScreen> {
                               ),
                             ),
                             Text(
-                              '${vehicle.color} · Plate: ${vehicle.plateNumber}',
+                              '${vehicle.color} · Plate: ${vehicle.plateNumber} · ${vehicle.seats} seats',
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: AppColors.textHint,

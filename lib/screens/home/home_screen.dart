@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/connectivity_service.dart';
@@ -37,6 +38,14 @@ class HomeScreen extends StatelessWidget {
     final connectivity = context.watch<ConnectivityService>();
     final upcomingRides = repo.myUpcomingRides;
     final userName = repo.currentUser.name.split(' ').first;
+    final photoPath = repo.currentUser.photoPath;
+    final ImageProvider<Object>? avatarImage = photoPath == null || photoPath.isEmpty
+        ? null
+        : photoPath.startsWith('http://') || photoPath.startsWith('https://')
+            ? NetworkImage(photoPath)
+            : File(photoPath).existsSync()
+                ? FileImage(File(photoPath))
+                : null;
 
     return Scaffold(
       body: SafeArea(
@@ -107,14 +116,19 @@ class HomeScreen extends StatelessWidget {
                     child: CircleAvatar(
                       radius: 24,
                       backgroundColor: AppColors.primary,
-                      child: Text(
-                        userName.isNotEmpty ? userName[0].toUpperCase() : '?',
-                        style: const TextStyle(
-                          color: AppColors.onPrimary,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      backgroundImage: avatarImage,
+                      child: avatarImage == null
+                          ? Text(
+                              userName.isNotEmpty
+                                  ? userName[0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                color: AppColors.onPrimary,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            )
+                          : null,
                     ),
                   ),
                 ),

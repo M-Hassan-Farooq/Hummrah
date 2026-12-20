@@ -53,7 +53,7 @@ class RideRepository extends ChangeNotifier {
         final driver = usersById[driverId] ??
             User(
               id: driverId,
-              name: 'Lyfter user',
+              name: 'Hummrah user',
               phone: '',
               rating: 0,
             );
@@ -310,6 +310,11 @@ class RideRepository extends ChangeNotifier {
     String notes = '',
     bool womenOnly = false,
   }) async {
+    if ((_currentUser.role != UserRole.driver &&
+            _currentUser.role != UserRole.both) ||
+        _currentUser.driverStatus != DriverStatus.verified) {
+      throw StateError('Only approved drivers can post rides.');
+    }
     var ride = Ride(
       id: 'ride_${_nextId++}',
       driver: _currentUser,

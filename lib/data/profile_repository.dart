@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import '../models/emergency_contact.dart';
+import '../models/driver_license_submission.dart';
 import '../models/review.dart';
 import '../models/user.dart';
 import '../models/user_report.dart';
@@ -74,6 +76,7 @@ class ProfileRepository extends ChangeNotifier {
 
     try {
       final client = SupabaseService.client;
+      final metadata = authUser.userMetadata ?? {};
       final results = await Future.wait<dynamic>([
         client.from('profiles').select(),
         client.from('vehicles').select(),
@@ -87,21 +90,47 @@ class ProfileRepository extends ChangeNotifier {
       final vehicleRows = results[1] as List<dynamic>;
       final contactRows = results[2] as List<dynamic>;
       final blockedRows = results[3] as List<dynamic>;
+      // Supabase is authoritative here. Drop stale in-memory records first so
+      // deleted or downgraded profiles cannot retain old driver approval.
+      _users.clear();
+      _vehicles.clear();
       for (final row in profilesRows) {
         final user = User.fromJson(row);
         _users[user.id] = user;
       }
 
       if (!_users.containsKey(authUser.id)) {
-        final meta = authUser.userMetadata ?? {};
         final fallback = User(
           id: authUser.id,
-          name: (meta['name'] as String?) ?? 'RideShare User',
-          phone: (meta['phone'] as String?) ?? '',
+          name: (metadata['name'] as String?) ?? 'Hummrah User',
+          phone: (metadata['phone'] as String?) ?? '',
           email: authUser.email ?? '',
+          gender: (metadata['gender'] as String?) ?? 'Prefer not to say',
           rating: 5.0,
+          role: UserRole.values.firstWhere(
+            (value) => value.name == metadata['role'],
+            orElse: () => UserRole.passenger,
+          ),
+          // Driver approval must come from the database profile, not editable
+          // auth user metadata. A recreated profile starts pending at most.
+          driverStatus: metadata['role'] != UserRole.passenger.name
+              ? DriverStatus.pending
+              : DriverStatus.none,
+          licenseNumber: metadata['license_number'] as String?,
+          licenseExpiry: metadata['license_expiry'] as String?,
+          licenseFrontPath: metadata['license_front_path'] as String?,
+          licenseBackPath: metadata['license_back_path'] as String?,
+          ocrMatch: (metadata['ocr_match'] as bool?) ?? false,
+          nameMatch: (metadata['name_match'] as bool?) ?? false,
+          rejectionReason: metadata['rejection_reason'] as String?,
         );
-        await client.from('profiles').upsert(fallback.toJson());
+        await client.from('profiles').insert({
+          'id': fallback.id,
+          'name': fallback.name,
+          'email': fallback.email,
+          'phone': fallback.phone,
+          'gender': fallback.gender,
+        });
         _users[authUser.id] = fallback;
       }
       _currentUserId = authUser.id;
@@ -109,6 +138,92 @@ class ProfileRepository extends ChangeNotifier {
       for (final row in vehicleRows) {
         final uid = row['user_id'] as String;
         _vehicles[uid] = Vehicle.fromJson(row);
+      }
+
+      try {
+        final licenseRow = await client
+            .from('driver_licenses')
+            .select()
+            .eq('user_id', authUser.id)
+            .maybeSingle();
+        if (licenseRow != null) {
+          _users[authUser.id] = currentUser.copyWith(
+            role: currentUser.role == UserRole.driver
+                ? UserRole.driver
+                : UserRole.both,
+            driverStatus: currentUser.driverStatus == DriverStatus.none
+                ? DriverStatus.pending
+                : currentUser.driverStatus,
+            licenseNumber: licenseRow['license_number'] as String?,
+            licenseExpiry: licenseRow['license_expiry'] as String?,
+            licenseFrontPath: licenseRow['license_photo_path'] as String?,
+            licenseBackPath: licenseRow['license_back_photo_path'] as String?,
+            ocrMatch: (licenseRow['ocr_match'] as bool?) ?? false,
+            nameMatch: (licenseRow['name_match'] as bool?) ?? false,
+            rejectionReason: currentUser.rejectionReason,
+          );
+        }
+      } catch (e) {
+        debugPrint('Supabase loadDriverLicense error: $e');
+      }
+
+      try {
+        final hasLicenseRow = await client
+            .from('driver_licenses')
+            .select('user_id')
+            .eq('user_id', authUser.id)
+            .maybeSingle();
+        final metadataLicensePath = metadata['license_front_path'];
+        final metadataLicenseNumber = metadata['license_number'];
+        final metadataLicenseExpiry = metadata['license_expiry'];
+        if (hasLicenseRow == null &&
+            metadataLicensePath is String &&
+            metadataLicenseNumber is String &&
+            metadataLicenseExpiry is String) {
+          final expiry = DateTime.tryParse(metadataLicenseExpiry);
+          if (expiry != null) {
+            String? frontPath = await _persistPrivatePhoto(
+              metadataLicensePath,
+              bucket: 'licenses',
+              storageName: 'license_front',
+              userId: authUser.id,
+            );
+            final metadataBackPath = metadata['license_back_path'];
+            String? backPath;
+            if (metadataBackPath is String) {
+              backPath = await _persistPrivatePhoto(
+                metadataBackPath,
+                bucket: 'licenses',
+                storageName: 'license_back',
+                userId: authUser.id,
+              );
+            }
+            if (frontPath != null) {
+              await saveDriverLicense(
+                DriverLicenseSubmission(
+                  number: metadataLicenseNumber,
+                  expiryDate: expiry,
+                  frontPhotoPath: frontPath,
+                  backPhotoPath: backPath,
+                  ocrMatch: (metadata['ocr_match'] as bool?) ?? false,
+                  nameMatch: (metadata['name_match'] as bool?) ?? false,
+                ),
+                frontStoragePath: frontPath,
+                backStoragePath: backPath,
+              );
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('Supabase restoreDriverLicense error: $e');
+      }
+
+      final metadataVehicle = metadata['vehicle'];
+      if (!_vehicles.containsKey(authUser.id) && metadataVehicle is Map) {
+        final vehicle = Vehicle.fromJson(
+          Map<String, dynamic>.from(metadataVehicle),
+        );
+        await saveVehicle(vehicle);
       }
 
       _emergencyContacts = contactRows
@@ -156,10 +271,14 @@ class ProfileRepository extends ChangeNotifier {
       womenOnlyFilter = false;
     }
     if (SupabaseService.currentAuthUser != null) {
-      SupabaseService.client
-          .from('profiles')
-          .upsert(updated.toJson())
-          .ignore();
+      SupabaseService.client.from('profiles').update({
+        'name': updated.name,
+        'email': updated.email,
+        'phone': updated.phone,
+        'gender': updated.gender,
+        'bio': updated.bio,
+        'photo_url': updated.photoPath,
+      }).eq('id', _currentUserId).ignore();
     }
     notifyListeners();
   }
@@ -178,15 +297,100 @@ class ProfileRepository extends ChangeNotifier {
   }
 
   /// Saves or updates the current user's vehicle.
-  void saveVehicle(Vehicle vehicle) {
-    _vehicles[_currentUserId] = vehicle;
+  Future<void> saveVehicle(Vehicle vehicle) async {
+    var photoPath = vehicle.photoPath;
     if (SupabaseService.currentAuthUser != null) {
-      SupabaseService.client
+      final userId = SupabaseService.currentAuthUser!.id;
+      if (photoPath != null && File(photoPath).existsSync()) {
+        final extension = _fileExtension(photoPath);
+        photoPath = await SupabaseService.uploadPrivateFile(
+          bucket: 'vehicle-photos',
+          storagePath: '$userId/vehicle.$extension',
+          localPath: photoPath,
+        );
+      } else if (photoPath != null &&
+          !photoPath.startsWith('$userId/') &&
+          !photoPath.startsWith('https://') &&
+          !photoPath.startsWith('http://')) {
+        photoPath = null;
+      }
+      final savedVehicle = Vehicle(
+        makeModel: vehicle.makeModel,
+        color: vehicle.color,
+        plateNumber: vehicle.plateNumber,
+        seats: vehicle.seats,
+        photoPath: photoPath,
+      );
+      await SupabaseService.client
           .from('vehicles')
-          .upsert(vehicle.toJson(_currentUserId), onConflict: 'user_id')
-          .ignore();
+          .upsert(savedVehicle.toJson(userId), onConflict: 'user_id');
+      _vehicles[userId] = savedVehicle;
+      notifyListeners();
+      return;
     }
+    _vehicles[_currentUserId] = vehicle;
     notifyListeners();
+  }
+
+  Future<void> saveDriverLicense(
+    DriverLicenseSubmission submission, {
+    required String frontStoragePath,
+    String? backStoragePath,
+  }) async {
+    final expiry = '${submission.expiryDate.year.toString().padLeft(4, '0')}-'
+        '${submission.expiryDate.month.toString().padLeft(2, '0')}-'
+        '${submission.expiryDate.day.toString().padLeft(2, '0')}';
+    final updated = currentUser.copyWith(
+      role: currentUser.role == UserRole.driver
+          ? UserRole.driver
+          : UserRole.both,
+      driverStatus: DriverStatus.pending,
+      licenseNumber: submission.number.trim(),
+      licenseExpiry: expiry,
+      licenseFrontPath: frontStoragePath,
+      licenseBackPath: backStoragePath,
+      ocrMatch: submission.ocrMatch,
+      nameMatch: submission.nameMatch,
+      clearRejectionReason: true,
+    );
+    if (SupabaseService.currentAuthUser != null) {
+      await SupabaseService.client
+          .from('driver_licenses')
+          .upsert({
+            'user_id': _currentUserId,
+            'license_number': updated.licenseNumber,
+            'license_expiry': updated.licenseExpiry,
+            'license_photo_path': updated.licenseFrontPath,
+            'license_back_photo_path': updated.licenseBackPath,
+            'ocr_match': updated.ocrMatch,
+            'name_match': updated.nameMatch,
+          });
+    }
+    _users[_currentUserId] = updated;
+    notifyListeners();
+  }
+
+  String _fileExtension(String path) {
+    final separator = path.lastIndexOf(Platform.pathSeparator);
+    final dot = path.lastIndexOf('.');
+    return dot > separator ? path.substring(dot + 1).toLowerCase() : 'jpg';
+  }
+
+  Future<String?> _persistPrivatePhoto(
+    String path, {
+    required String bucket,
+    required String storageName,
+    required String userId,
+  }) async {
+    if (path.startsWith('$userId/')) return path;
+    final file = File(path);
+    if (!file.existsSync()) return null;
+    final extension = _fileExtension(path);
+    return SupabaseService.uploadPrivateFile(
+      bucket: bucket,
+      storagePath: '$userId/$storageName.$extension',
+      localPath: path,
+    );
   }
 
   void deleteVehicle() {

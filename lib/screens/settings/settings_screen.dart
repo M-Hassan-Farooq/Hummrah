@@ -182,7 +182,7 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => _showInfoDialog(
                     context,
                     'Terms & Conditions',
-                    'By using RideShare, you agree to share rides respectfully, verify pickup PINs before departure, and follow local traffic laws.',
+                    'By using Hummrah, you agree to share rides respectfully, verify pickup PINs before departure, and follow local traffic laws.',
                   ),
                 ),
               ],

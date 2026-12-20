@@ -6,7 +6,7 @@ void main() {
   testWidgets('Splash navigates to Login after 2.5 seconds', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const RideShareApp());
+    await tester.pumpWidget(const HummrahApp());
 
     // Splash screen content is visible
     expect(find.text(AppTheme.appName), findsOneWidget);

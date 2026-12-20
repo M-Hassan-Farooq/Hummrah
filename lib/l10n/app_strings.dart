@@ -3,7 +3,7 @@ class AppStrings {
   AppStrings._();
 
   // Common
-  static const String appName = 'RideShare';
+  static const String appName = 'Hummrah';
   static const String appTagline = 'Share rides, save fuel, travel together';
   static const String cancel = 'Cancel';
   static const String confirm = 'Confirm';
@@ -47,7 +47,7 @@ class AppStrings {
   // Auth & Signup
   static const String welcomeBack = 'Welcome back';
   static const String loginSubtitle =
-      'Log in to RideShare to post or join a ride.';
+      'Log in to Hummrah to post or join a ride.';
   static const String emailOrPhoneLabel = 'Email or Phone Number';
   static const String emailOrPhoneHint = 'name@email.com or 0300 1234567';
   static const String passwordLabel = 'Password';
@@ -157,10 +157,10 @@ class AppStrings {
   static const String logout = 'Logout';
   static const String logoutTitle = 'Log out?';
   static const String logoutMessage =
-      'Are you sure you want to log out of RideShare?';
+      'Are you sure you want to log out of Hummrah?';
   static const String deleteAccountTitle = 'Delete account?';
   static const String deleteAccountMessage =
-      'This action is permanent and will delete your RideShare data.';
+      'This action is permanent and will delete your Hummrah data.';
   static const String unblockUserTitle = 'Unblock user?';
   static const String unblockUserMessage =
       'They will be able to see your rides and message you again.';

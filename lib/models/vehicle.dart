@@ -20,7 +20,7 @@ class Vehicle {
       color: (json['color'] as String?) ?? '',
       plateNumber: (json['plate_number'] as String?) ?? '',
       seats: (json['seats'] as num?)?.toInt() ?? 4,
-      photoPath: json['photo_url'] as String?,
+      photoPath: (json['photo_path'] ?? json['photo_url']) as String?,
     );
   }
 
@@ -30,7 +30,7 @@ class Vehicle {
         'color': color,
         'plate_number': plateNumber,
         'seats': seats,
-        'photo_url': photoPath,
+        'photo_path': photoPath,
       };
 
   Vehicle copyWith({

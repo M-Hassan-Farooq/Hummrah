@@ -13,6 +13,11 @@ import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/signup/signup_account_screen.dart';
 import 'screens/signup/signup_phone_otp_screen.dart';
+import 'screens/signup/signup_role_screen.dart';
+import 'screens/signup/signup_gender_screen.dart';
+import 'screens/signup/signup_success_screen.dart';
+import 'screens/profile/vehicle_details_screen.dart';
+import 'screens/profile/driver_license_screen.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -22,11 +27,11 @@ Future<void> main() async {
     url: SupabaseConfig.url,
     anonKey: SupabaseConfig.anonKey,
   );
-  runApp(const RideShareApp());
+  runApp(const HummrahApp());
 }
 
-class RideShareApp extends StatelessWidget {
-  const RideShareApp({super.key});
+class HummrahApp extends StatelessWidget {
+  const HummrahApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +56,10 @@ class RideShareApp extends StatelessWidget {
                     repo.currentUser.verified !=
                         profileRepo.currentUser.verified ||
                     repo.currentUser.ratingAverage !=
-                        profileRepo.currentUser.ratingAverage) {
+                        profileRepo.currentUser.ratingAverage ||
+                    repo.currentUser.role != profileRepo.currentUser.role ||
+                    repo.currentUser.driverStatus !=
+                        profileRepo.currentUser.driverStatus) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 repo.updateCurrentUser(profileRepo.currentUser);
               });
@@ -162,6 +170,54 @@ class RideShareApp extends StatelessWidget {
             case '/signup/phone':
               return MaterialPageRoute<void>(
                 builder: (_) => SignupPhoneOtpScreen(signupData: signupData),
+                settings: settings,
+              );
+            case '/signup/role':
+              return MaterialPageRoute<void>(
+                builder: (_) => SignupRoleScreen(signupData: signupData),
+                settings: settings,
+              );
+            case '/signup/gender':
+              return MaterialPageRoute<void>(
+                builder: (_) => SignupGenderScreen(signupData: signupData),
+                settings: settings,
+              );
+            case '/signup/vehicle':
+              return MaterialPageRoute<void>(
+                builder: (screenContext) => VehicleDetailsScreen(
+                  initialVehicle: signupData.vehicle,
+                  progressStep: 5,
+                  onSave: (vehicle) {
+                    signupData.vehicle = vehicle;
+                    Navigator.pushNamed(
+                      screenContext,
+                      '/signup/license',
+                      arguments: signupData,
+                    );
+                  },
+                ),
+                settings: settings,
+              );
+            case '/signup/license':
+              return MaterialPageRoute<void>(
+                builder: (screenContext) => DriverLicenseScreen(
+                  accountName: signupData.fullName,
+                  initialSubmission: signupData.driverLicense,
+                  progressStep: 6,
+                  onSubmit: (submission) {
+                    signupData.driverLicense = submission;
+                    Navigator.pushNamed(
+                      screenContext,
+                      '/signup/success',
+                      arguments: signupData,
+                    );
+                  },
+                ),
+                settings: settings,
+              );
+            case '/signup/success':
+              return MaterialPageRoute<void>(
+                builder: (_) => SignupSuccessScreen(signupData: signupData),
                 settings: settings,
               );
             default:

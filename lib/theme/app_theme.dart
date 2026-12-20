@@ -25,7 +25,7 @@ class AppTheme {
   AppTheme._();
 
   // Branding
-  static const String appName = 'RideShare';
+  static const String appName = 'Hummrah';
   static const String appTagline = 'Share rides, save fuel, travel together';
 
   // Consistent spacing scale (8/12/16/24) and corner radius

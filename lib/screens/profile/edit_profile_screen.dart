@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../data/profile_repository.dart';
@@ -39,12 +40,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String? _photoPath;
   bool _isSaving = false;
 
-  static const List<String> _genders = [
-    'Male',
-    'Female',
-    'Prefer not to say',
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -53,7 +48,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _emailController = TextEditingController(text: user.email);
     _phoneController = TextEditingController(text: user.phone);
     _bioController = TextEditingController(text: user.bio);
-    _gender = _genders.contains(user.gender) ? user.gender : _genders.last;
+    _gender = user.gender;
     _photoPath = user.photoPath;
     _initialSnapshot = _currentSnapshot();
   }
@@ -108,18 +103,60 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
 
     if (source == null) return;
+    XFile? picked;
     try {
-      final picked = await _picker.pickImage(source: source, imageQuality: 80);
-      if (picked != null && mounted) {
-        setState(() => _photoPath = picked.path);
+      picked = await _picker.pickImage(source: source, imageQuality: 90);
+    } on PlatformException catch (e) {
+      if (mounted) await PermissionHelper.handlePickerException(context, e, source);
+      return;
+    } catch (e) {
+      if (mounted) {
+        AppSnackbar.showError(context, 'Could not open the photo picker: $e');
+      }
+      return;
+    }
+    if (picked == null || !mounted) return;
+
+    try {
+      final cropped = await ImageCropper().cropImage(
+        sourcePath: picked.path,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        compressFormat: ImageCompressFormat.jpg,
+        compressQuality: 90,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: 'Crop profile photo',
+            toolbarColor: AppColors.primary,
+            toolbarWidgetColor: AppColors.onPrimary,
+            cropStyle: CropStyle.circle,
+            lockAspectRatio: true,
+          ),
+          IOSUiSettings(
+            title: 'Crop profile photo',
+            cropStyle: CropStyle.circle,
+            aspectRatioLockEnabled: true,
+            resetAspectRatioEnabled: false,
+          ),
+        ],
+      );
+      if (cropped != null && mounted) {
+        setState(() => _photoPath = cropped.path);
       }
     } on PlatformException catch (e) {
       if (mounted) {
-        await PermissionHelper.handlePickerException(context, e, source);
+        setState(() => _photoPath = picked!.path);
+        AppSnackbar.showInfo(
+          context,
+          'Photo selected, but the crop editor could not open: ${e.message ?? e.code}',
+        );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        AppSnackbar.showError(context, 'Could not pick image on this device.');
+        setState(() => _photoPath = picked!.path);
+        AppSnackbar.showInfo(
+          context,
+          'Photo selected without cropping. Restart the app to load the crop editor. ($e)',
+        );
       }
     }
   }
@@ -301,19 +338,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
                 const SizedBox(height: AppTheme.space16),
 
-                DropdownButtonFormField<String>(
-                  initialValue: _gender,
+                InputDecorator(
                   decoration: const InputDecoration(
                     labelText: 'Gender',
                     prefixIcon: Icon(Icons.wc_rounded),
                   ),
-                  dropdownColor: AppColors.background,
-                  items: _genders
-                      .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setState(() => _gender = value);
-                  },
+                  child: Text(_gender),
                 ),
                 const SizedBox(height: AppTheme.space16),
 

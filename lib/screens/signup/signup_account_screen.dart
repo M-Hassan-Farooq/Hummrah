@@ -2,19 +2,12 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/signup_data.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/confirm_dialog.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/dismiss_keyboard.dart';
 import '../../widgets/primary_button.dart';
-import '../../widgets/image_upload_card.dart';
-import '../../data/supabase_service.dart';
-import '../../data/profile_repository.dart';
-import '../../data/ride_repository.dart';
-import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../widgets/app_snackbar.dart';
+import '../../widgets/step_progress_bar.dart';
 
-/// Step 1 of 4: Basic account information.
+/// First signup step: collect account information.
 class SignupAccountScreen extends StatefulWidget {
   const SignupAccountScreen({
     super.key,
@@ -40,10 +33,6 @@ class _SignupAccountScreenState extends State<SignupAccountScreen> {
 
   late bool _acceptedTerms;
   bool _showTermsError = false;
-  bool _showLicenseError = false;
-  bool _isCreating = false;
-  bool _isResendingConfirmation = false;
-  String? _licensePhotoPath;
 
   static final _emailRegex = RegExp(
     r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
@@ -59,7 +48,6 @@ class _SignupAccountScreenState extends State<SignupAccountScreen> {
     _confirmPasswordController =
         TextEditingController(text: widget.signupData.confirmPassword);
     _acceptedTerms = widget.signupData.acceptedTerms;
-    _licensePhotoPath = widget.signupData.licenseFrontPath;
   }
 
   @override
@@ -75,17 +63,7 @@ class _SignupAccountScreenState extends State<SignupAccountScreen> {
     super.dispose();
   }
 
-  bool get _hasUnsavedInput =>
-      _nameController.text.isNotEmpty ||
-      _emailController.text.isNotEmpty ||
-      _passwordController.text.isNotEmpty ||
-      _confirmPasswordController.text.isNotEmpty;
-
   Future<void> _handleBack() async {
-    if (_hasUnsavedInput) {
-      final discard = await ConfirmDialog.confirmDiscard(context);
-      if (!discard || !mounted) return;
-    }
     _saveToData();
     if (Navigator.canPop(context)) {
       Navigator.pop(context);
@@ -146,128 +124,19 @@ class _SignupAccountScreenState extends State<SignupAccountScreen> {
     return null;
   }
 
-  Future<void> _showEmailConfirmationPrompt(String email) async {
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Confirm your email'),
-        content: Text('We sent a confirmation link to $email. Open it before logging in.'),
-        actions: [
-          TextButton(
-            onPressed: _isResendingConfirmation
-                ? null
-                : () async {
-              if (_isResendingConfirmation) return;
-              setState(() => _isResendingConfirmation = true);
-              try {
-                await SupabaseService.client.auth.resend(
-                  type: OtpType.signup,
-                  email: email,
-                );
-                if (mounted) {
-                  AppSnackbar.showSuccess(
-                    context,
-                    'Confirmation email sent. Check your inbox and spam folder.',
-                  );
-                }
-              } on AuthException catch (e) {
-                if (mounted) AppSnackbar.showError(context, e.message);
-              } catch (_) {
-                if (mounted) {
-                  AppSnackbar.showError(context, AppStrings.errorGeneric);
-                }
-              } finally {
-                if (mounted) setState(() => _isResendingConfirmation = false);
-              }
-            },
-            child: Text(_isResendingConfirmation ? 'Sending…' : 'Resend email'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
-            },
-            child: const Text('Go to login'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _handleNext() async {
     FocusScope.of(context).unfocus();
     final isFormValid = _formKey.currentState?.validate() ?? false;
+    setState(() => _showTermsError = !_acceptedTerms);
+    if (!isFormValid || !_acceptedTerms) return;
 
-    setState(() {
-      _showTermsError = !_acceptedTerms;
-      _showLicenseError = widget.signupData.role == 'driver' &&
-          (_licensePhotoPath == null || _licensePhotoPath!.isEmpty);
-    });
-
-    if (isFormValid && _acceptedTerms &&
-        (widget.signupData.role != 'driver' ||
-            (_licensePhotoPath != null && _licensePhotoPath!.isNotEmpty))) {
-      _saveToData();
-      if (!SupabaseService.isConfigured) {
-        AppSnackbar.showError(context, 'Account service is not configured.');
-        return;
-      }
-      setState(() => _isCreating = true);
-      try {
-        final response = await SupabaseService.signUpWithEmail(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-          data: {'name': _nameController.text.trim(), 'role': widget.signupData.role},
-        );
-        final user = response.user;
-        if (user == null) throw AuthException('Account could not be created.');
-        if (response.session == null) {
-          if (!mounted) return;
-          await _showEmailConfirmationPrompt(_emailController.text.trim());
-          return;
-        }
-        String? licenseUrl;
-        if (widget.signupData.role == 'driver') {
-          licenseUrl = await SupabaseService.uploadPrivateFile(
-            bucket: 'licenses',
-            storagePath: '${user.id}/license.${_licensePhotoPath!.split('.').last}',
-            localPath: _licensePhotoPath!,
-          );
-        }
-        await SupabaseService.client.auth.updateUser(
-          UserAttributes(
-            data: {
-              'role': widget.signupData.role,
-              if (licenseUrl != null) 'license_path': licenseUrl,
-            },
-          ),
-        );
-        await SupabaseService.client.from('profiles').upsert({
-          'id': user.id,
-          'name': _nameController.text.trim(),
-          'phone': '',
-          'email': _emailController.text.trim(),
-          'cnic_number': '',
-          'verified': false,
-        });
-        await context.read<ProfileRepository>().loadFromSupabase();
-        if (!mounted) return;
-        final profileRepo = context.read<ProfileRepository>();
-        await context.read<RideRepository>().loadFromSupabase(
-              currentUser: profileRepo.currentUser,
-              knownUsers: profileRepo.allUsers,
-            );
-        if (!mounted) return;
-        Navigator.pushNamedAndRemoveUntil(context, '/home', (_) => false);
-      } on AuthException catch (e) {
-        if (mounted) AppSnackbar.showError(context, e.message);
-      } catch (e) {
-        if (mounted) AppSnackbar.showError(context, e.toString());
-      } finally {
-        if (mounted) setState(() => _isCreating = false);
-      }
-    }
+    _saveToData();
+    await Navigator.pushNamed(
+      context,
+      '/signup/role',
+      arguments: widget.signupData,
+    );
+    if (mounted) setState(() {});
   }
 
   @override
@@ -305,6 +174,11 @@ class _SignupAccountScreenState extends State<SignupAccountScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                    StepProgressBar(
+                      currentStep: 1,
+                      totalSteps: widget.signupData.role == 'passenger' ? 5 : 7,
+                    ),
+                    const SizedBox(height: AppTheme.space24),
                     Text(
                       AppStrings.createAccount,
                       style: textTheme.headlineMedium,
@@ -317,39 +191,6 @@ class _SignupAccountScreenState extends State<SignupAccountScreen> {
                         color: AppTheme.textMutedAccessible,
                       ),
                     ),
-                    const SizedBox(height: AppTheme.space24),
-
-                    Text('I want to sign up as', style: textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'passenger', label: Text('Passenger'), icon: Icon(Icons.person_outline)),
-                        ButtonSegment(value: 'driver', label: Text('Driver'), icon: Icon(Icons.drive_eta_outlined)),
-                      ],
-                      selected: {widget.signupData.role},
-                      onSelectionChanged: (value) => setState(() => widget.signupData.role = value.first),
-                    ),
-                    if (widget.signupData.role == 'driver') ...[
-                      const SizedBox(height: AppTheme.space16),
-                      ImageUploadCard(
-                        title: "Driver's License Photo",
-                        subtitle: 'Upload a clear photo of your license',
-                        imagePath: _licensePhotoPath,
-                        onImageSelected: (path) => setState(() {
-                          _licensePhotoPath = path;
-                          widget.signupData.licenseFrontPath = path;
-                          _showLicenseError = false;
-                        }),
-                      ),
-                      if (_showLicenseError)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text(
-                            "Please upload your driver's license photo",
-                            style: TextStyle(color: AppColors.error, fontSize: 12),
-                          ),
-                        ),
-                    ],
                     const SizedBox(height: AppTheme.space24),
 
                     // Full Name
@@ -472,8 +313,7 @@ class _SignupAccountScreenState extends State<SignupAccountScreen> {
 
                     // Next button
                     PrimaryButton(
-                      text: 'Create Account',
-                      isLoading: _isCreating,
+                      text: 'Continue',
                       onPressed: _handleNext,
                     ),
                     const SizedBox(height: AppTheme.space16),

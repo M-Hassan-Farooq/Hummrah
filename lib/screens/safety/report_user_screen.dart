@@ -62,7 +62,7 @@ class _ReportUserScreenState extends State<ReportUserScreen> {
     setState(() => _isSubmitting = false);
     AppSnackbar.showSuccess(
       context,
-      'Report submitted against ${widget.reportedUser.name}. Thank you for keeping RideShare safe.',
+      'Report submitted against ${widget.reportedUser.name}. Thank you for keeping Hummrah safe.',
     );
     Navigator.pop(context);
   }

@@ -10,7 +10,7 @@ import '../../widgets/otp_input.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/step_progress_bar.dart';
 
-/// Step 2 of 4: Pakistani phone number and dummy 6-digit OTP verification.
+/// Pakistani phone number and dummy 6-digit OTP verification.
 class SignupPhoneOtpScreen extends StatefulWidget {
   const SignupPhoneOtpScreen({
     super.key,
@@ -128,7 +128,9 @@ class _SignupPhoneOtpScreenState extends State<SignupPhoneOtpScreen> {
     _saveToData();
     Navigator.pushNamed(
       context,
-      '/signup/account',
+      widget.signupData.role != 'passenger'
+          ? '/signup/vehicle'
+          : '/signup/success',
       arguments: widget.signupData,
     );
   }
@@ -167,7 +169,10 @@ class _SignupPhoneOtpScreenState extends State<SignupPhoneOtpScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const StepProgressBar(currentStep: 2),
+                    StepProgressBar(
+                      currentStep: 4,
+                      totalSteps: widget.signupData.role == 'passenger' ? 5 : 7,
+                    ),
                     const SizedBox(height: 24),
                     Text(
                       'Verify Phone Number',

@@ -7,7 +7,7 @@ import '../data/supabase_service.dart';
 import '../theme/app_theme.dart';
 
 /// Splash screen showing the app logo, name, and tagline with a subtle
-/// fade and scale animation before navigating to the Login screen.
+/// fade and scale animation before navigating to the first screen.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -45,7 +45,7 @@ class _SplashScreenState extends State<SplashScreen>
 
     _animationController.forward();
 
-    // Auto-navigate to Home if signed in, otherwise Login after ~2.5 seconds
+    // Auto-navigate to Home if signed in, otherwise start with signup.
     _navigationTimer = Timer(const Duration(milliseconds: 2500), () async {
       if (!mounted) return;
       if (SupabaseService.currentAuthUser != null) {
@@ -58,7 +58,7 @@ class _SplashScreenState extends State<SplashScreen>
         if (!mounted) return;
         Navigator.pushReplacementNamed(context, '/home');
       } else {
-        Navigator.pushReplacementNamed(context, '/login');
+        Navigator.pushReplacementNamed(context, '/signup');
       }
     });
   }

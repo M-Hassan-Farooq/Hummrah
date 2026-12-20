@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/chat_repository.dart';
 import '../data/connectivity_service.dart';
 import '../data/notification_repository.dart';
+import '../data/profile_repository.dart';
 import '../data/ride_repository.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
@@ -28,6 +30,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   late int _currentIndex;
+  bool _isRefreshingOfferAccess = false;
   final Set<int> _visitedTabs = {0};
 
   @override
@@ -41,7 +44,17 @@ class _MainShellState extends State<MainShell> {
     setState(() {
       _currentIndex = index;
       _visitedTabs.add(index);
+      _isRefreshingOfferAccess = index == 2;
     });
+    if (index == 2) _refreshOfferAccess();
+  }
+
+  Future<void> _refreshOfferAccess() async {
+    try {
+      await context.read<ProfileRepository>().loadFromSupabase();
+    } finally {
+      if (mounted) setState(() => _isRefreshingOfferAccess = false);
+    }
   }
 
   @override
@@ -64,7 +77,7 @@ class _MainShellState extends State<MainShell> {
     final screens = [
       HomeScreen(onSelectTab: _selectTab),
       const FindRideScreen(),
-      const OfferRideScreen(),
+      OfferRideScreen(isCheckingAccess: _isRefreshingOfferAccess),
       const ChatListScreen(),
       const MyProfileScreen(),
     ];
