@@ -8,6 +8,7 @@ import '../data/supabase_service.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/brand_decor.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/dismiss_keyboard.dart';
 import '../widgets/primary_button.dart';
@@ -137,14 +138,53 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       body: DismissKeyboard(
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppTheme.horizontalPadding,
-                vertical: AppTheme.space24,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Green brand header with skyline and truck-art edge
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [AppColors.secondary, AppColors.primary],
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: Semantics(
+                          label: '${AppStrings.appName} logo',
+                          child: const Column(
+                            children: [
+                              HummrahLogoMark(size: 60),
+                              SizedBox(height: 10),
+                              HummrahWordmark(fontSize: 28),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    SkylineSilhouette(
+                      height: 70,
+                      color: AppColors.onPrimary.withValues(alpha: 0.1),
+                      towerColor: AppColors.onPrimary.withValues(alpha: 0.12),
+                    ),
+                    const TruckArtBorder(height: 12),
+                  ],
+                ),
               ),
-              child: ConstrainedBox(
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.horizontalPadding,
+                    vertical: AppTheme.space24,
+                  ),
+                  child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   maxWidth: AppTheme.maxFormWidth,
                 ),
@@ -154,34 +194,29 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Semantics(
-                            label: '${AppStrings.appName} logo',
-                            child: Container(
-                              width: 56,
-                              height: 56,
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: const Icon(
-                                Icons.directions_car_rounded,
-                                size: 32,
-                                color: AppColors.onPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppTheme.space24),
                         Text(
                           AppStrings.welcomeBack,
-                          style: textTheme.headlineMedium,
+                          style: textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                        const SizedBox(height: AppTheme.space8),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'خوش آمدید',
+                          textDirection: TextDirection.rtl,
+                          style: TextStyle(
+                            fontSize: 18,
+                            color: AppColors.maroon,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: AppTheme.space12),
                         Text(
                           AppStrings.loginSubtitle,
-                          style: textTheme.bodyMedium?.copyWith(fontSize: 15),
+                          style: textTheme.bodyMedium?.copyWith(
+                            fontSize: 15,
+                            color: AppColors.textHint,
+                          ),
                         ),
                         const SizedBox(height: AppTheme.space24),
 
@@ -249,7 +284,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               onPressed: () {
                                 Navigator.pushNamed(context, '/signup');
                               },
-                              child: const Text(AppStrings.signUp),
+                              child: const Text(
+                                AppStrings.signUp,
+                                style: TextStyle(fontWeight: FontWeight.w800),
+                              ),
                             ),
                           ],
                         ),
@@ -258,7 +296,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-            ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

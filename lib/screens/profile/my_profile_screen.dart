@@ -4,6 +4,7 @@ import '../../data/profile_repository.dart';
 import '../../data/ride_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/brand_decor.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/profile_header.dart';
 import '../safety/emergency_contacts_screen.dart';
@@ -42,13 +43,8 @@ class MyProfileScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text(
-          'Profile',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
+        toolbarHeight: 64,
+        title: const BilingualTitle(title: 'Profile', urdu: 'پروفائل'),
       ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -105,10 +101,18 @@ class MyProfileScreen extends StatelessWidget {
 
             // Menu list tiles
             Container(
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: AppColors.softSurface,
                 borderRadius: BorderRadius.circular(AppTheme.borderRadius),
                 border: Border.all(color: AppColors.accent),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: Column(
                 children: [
@@ -222,9 +226,9 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
       decoration: BoxDecoration(
-        color: AppColors.softSurface,
+        color: AppColors.sand,
         borderRadius: BorderRadius.circular(AppTheme.borderRadius),
         border: Border.all(color: AppColors.accent),
       ),
@@ -233,8 +237,8 @@ class _StatCard extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
               color: AppColors.primary,
             ),
           ),
@@ -244,7 +248,7 @@ class _StatCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               color: AppColors.textHint,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
@@ -269,11 +273,13 @@ class _ProfileMenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       leading: Icon(icon, color: AppColors.primary),
       title: Text(
         title,
         style: const TextStyle(
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
+          fontSize: 15,
           color: AppColors.textPrimary,
         ),
       ),
@@ -288,7 +294,7 @@ class _ProfileMenuTile extends StatelessWidget {
           : null,
       trailing: const Icon(
         Icons.chevron_right_rounded,
-        color: AppColors.primary,
+        color: AppColors.textPrimary,
       ),
       onTap: onTap,
     );

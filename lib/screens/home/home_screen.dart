@@ -6,6 +6,7 @@ import '../../data/notification_repository.dart';
 import '../../data/ride_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/brand_decor.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/ride_card.dart';
 import '../../widgets/status_chip.dart';
@@ -60,17 +61,63 @@ class HomeScreen extends StatelessWidget {
               vertical: AppTheme.space16,
             ),
             children: [
-            // Greeting header
-            Row(
+            // Greeting header card
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.secondary, AppColors.primaryDark],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 90,
+                    right: 0,
+                    bottom: 10,
+                    child: SkylineSilhouette(
+                      height: 70,
+                      color: AppColors.onPrimary.withValues(alpha: 0.08),
+                      towerColor: AppColors.maroon.withValues(alpha: 0.55),
+                    ),
+                  ),
+                  Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 12, 18),
+                        child: Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const Text(
+                        'السلام علیکم',
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.gold,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         userName,
-                        style: textTheme.headlineMedium,
+                        style: textTheme.headlineMedium?.copyWith(
+                          color: AppColors.onPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Where are we going today?',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.onPrimary.withValues(alpha: 0.85),
+                        ),
                       ),
                     ],
                   ),
@@ -94,8 +141,8 @@ class HomeScreen extends StatelessWidget {
                       clipBehavior: Clip.none,
                       children: [
                         const Icon(
-                          Icons.notifications_outlined,
-                          color: AppColors.primary,
+                          Icons.notifications_none_rounded,
+                          color: AppColors.onPrimary,
                           size: 26,
                         ),
                         if (notificationRepo.hasUnread)
@@ -113,28 +160,42 @@ class HomeScreen extends StatelessWidget {
                   label: '${repo.currentUser.name} profile avatar',
                   child: Hero(
                     tag: 'my_avatar_${repo.currentUser.id}',
-                    child: CircleAvatar(
-                      radius: 24,
-                      backgroundColor: AppColors.primary,
-                      backgroundImage: avatarImage,
-                      child: avatarImage == null
-                          ? Text(
-                              userName.isNotEmpty
-                                  ? userName[0].toUpperCase()
-                                  : '?',
-                              style: const TextStyle(
-                                color: AppColors.onPrimary,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            )
-                          : null,
+                    child: Container(
+                      padding: const EdgeInsets.all(2.5),
+                      decoration: const BoxDecoration(
+                        color: AppColors.gold,
+                        shape: BoxShape.circle,
+                      ),
+                      child: CircleAvatar(
+                        radius: 22,
+                        backgroundColor: AppColors.softSurface,
+                        backgroundImage: avatarImage,
+                        child: avatarImage == null
+                            ? Text(
+                                userName.isNotEmpty
+                                    ? userName[0].toUpperCase()
+                                    : '?',
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              )
+                            : null,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+                      ),
+                      const TruckArtBorder(height: 10),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
 
             // Quick Action Cards
             Row(
@@ -204,13 +265,27 @@ class HomeScreen extends StatelessWidget {
               children: [
                 Text(
                   'Upcoming rides',
-                  style: textTheme.titleLarge?.copyWith(fontSize: 19),
+                  style: textTheme.titleLarge?.copyWith(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-                Text(
-                  '${upcomingRides.length}',
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
+                Container(
+                  constraints: const BoxConstraints(minWidth: 28),
+                  height: 28,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.goldSoft,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    '${upcomingRides.length}',
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ],
@@ -294,60 +369,74 @@ class _QuickActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = isPrimary ? AppColors.primary : AppColors.softSurface;
-    final fgColor = isPrimary ? AppColors.onPrimary : AppColors.textPrimary;
+    final bgColor = isPrimary ? AppColors.primary : AppColors.gold;
+    final fgColor = isPrimary ? AppColors.onPrimary : AppColors.primaryDark;
     final subColor = isPrimary
-        ? AppColors.onPrimary.withValues(alpha: 0.85)
-        : AppColors.textHint;
+        ? AppColors.onPrimary.withValues(alpha: 0.8)
+        : AppColors.primaryDark.withValues(alpha: 0.75);
 
     return Material(
       color: bgColor,
-      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-            border: isPrimary ? null : Border.all(color: AppColors.accent),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
+        child: Stack(
+          children: [
+            // Decorative ring in the corner
+            Positioned(
+              right: -26,
+              bottom: -26,
+              child: Container(
+                width: 90,
+                height: 90,
                 decoration: BoxDecoration(
-                  color: isPrimary
-                      ? AppColors.onPrimary.withValues(alpha: 0.2)
-                      : AppColors.background,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  icon,
-                  color: isPrimary ? AppColors.onPrimary : AppColors.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: (isPrimary ? AppColors.onPrimary : AppColors.primaryDark)
+                        .withValues(alpha: 0.12),
+                    width: 12,
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: fgColor,
-                ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: isPrimary
+                          ? AppColors.onPrimary.withValues(alpha: 0.14)
+                          : AppColors.primaryDark.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: fgColor),
+                  ),
+                  const SizedBox(height: 22),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: fgColor,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: subColor,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: subColor,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -374,16 +463,23 @@ class _ShortcutTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTheme.borderRadius),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppTheme.borderRadius),
             border: Border.all(color: AppColors.accent),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 18, color: AppColors.primary),
-              const SizedBox(width: 6),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: AppColors.sand,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 18, color: AppColors.primary),
+              ),
+              const SizedBox(width: 10),
               Flexible(
                 child: Text(
                   label,

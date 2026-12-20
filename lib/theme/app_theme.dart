@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 /// Named color constants for the app palette.
@@ -5,17 +6,25 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // Brand palette
-  static const Color primary = Color(0xFF5465FF); // Electric Sapphire
-  static const Color secondary = Color(0xFF788BFF); // Cornflower Blue
-  static const Color accent = Color(0xFF9BB1FF); // Baby Blue Ice
-  static const Color softSurface = Color(0xFFBFD7FF); // Periwinkle
-  static const Color background = Color(0xFFE2FDFF); // Light Cyan
+  // Brand palette (Hummrah green / gold / cream)
+  static const Color primary = Color(0xFF0B4A2A); // Deep emerald green
+  static const Color secondary = Color(0xFF17693F); // Lighter emerald
+  static const Color accent = Color(0xFFE5DCC8); // Warm beige border
+  static const Color softSurface = Color(0xFFFFFDF8); // Card / field surface
+  static const Color background = Color(0xFFF6F1E7); // Cream page
+
+  // Extra brand colors
+  static const Color primaryDark = Color(0xFF07361E); // Header green
+  static const Color gold = Color(0xFFD9A93A); // Mustard gold
+  static const Color goldSoft = Color(0xFFF7E8C4); // Price / pill tint
+  static const Color sand = Color(0xFFEFE6D3); // Stat tiles, icon tiles
+  static const Color maroon = Color(0xFFA32638); // Destination pin, Urdu text
+  static const Color greenTint = Color(0xFFE3EEE5); // Seat chips, nav pill
 
   // Text & feedback colors
-  static const Color textPrimary = Color(0xFF1B1F3B); // Dark navy
-  static const Color textHint = Color(0xFF6B7280); // Muted grey-blue
-  static const Color error = Color(0xFFE53935); // Validation red
+  static const Color textPrimary = Color(0xFF14231A); // Near-black green
+  static const Color textHint = Color(0xFF6E6A5E); // Warm grey
+  static const Color error = Color(0xFFC62E2E); // Validation red
   static const Color onPrimary = Color(0xFFFFFFFF); // White
 }
 
@@ -33,7 +42,7 @@ class AppTheme {
   static const double space12 = 12.0;
   static const double space16 = 16.0;
   static const double space24 = 24.0;
-  static const double borderRadius = 14.0;
+  static const double borderRadius = 16.0;
   static const double cardElevation = 0.0;
   static const double horizontalPadding = 24.0;
   static const double maxFormWidth = 440.0;
@@ -61,6 +70,11 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
       dividerColor: AppColors.accent,
+      dividerTheme: const DividerThemeData(
+        color: AppColors.accent,
+        thickness: 1,
+        space: 1,
+      ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
@@ -76,9 +90,44 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: true,
         foregroundColor: AppColors.primary,
+        titleTextStyle: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          side: const BorderSide(color: AppColors.primary),
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(borderRadius),
+          ),
+        ),
       ),
       iconTheme: const IconThemeData(
-        color: AppColors.accent,
+        color: AppColors.primary,
+      ),
+      cardTheme: CardThemeData(
+        color: AppColors.softSurface,
+        elevation: 0,
+        shadowColor: AppColors.primary.withValues(alpha: 0.08),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadius),
+          side: const BorderSide(color: AppColors.accent),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.softSurface,
+        selectedColor: AppColors.primary,
+        side: const BorderSide(color: AppColors.accent),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
+        labelStyle: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ),
       ),
       textTheme: TextTheme(
         headlineMedium: const TextStyle(

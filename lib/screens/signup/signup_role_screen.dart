@@ -42,7 +42,11 @@ class _SignupRoleScreenState extends State<SignupRoleScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: BackButton(onPressed: () => Navigator.pop(context)),
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: SafeArea(
         child: Center(
@@ -56,11 +60,17 @@ class _SignupRoleScreenState extends State<SignupRoleScreen> {
                   StepProgressBar(currentStep: 2, totalSteps: totalSteps),
                   const SizedBox(height: AppTheme.space24),
                   Text('How do you want to use Hummrah?',
-                      style: Theme.of(context).textTheme.headlineMedium),
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineMedium
+                          ?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: AppTheme.space8),
                   Text(
                     'Choose the option that fits you. You can offer rides as a driver.',
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(color: AppColors.textHint),
                   ),
                   const SizedBox(height: AppTheme.space24),
                   _RoleCard(
@@ -70,7 +80,7 @@ class _SignupRoleScreenState extends State<SignupRoleScreen> {
                     selected: _selectedRole == 'passenger',
                     onTap: () => _selectRole('passenger'),
                   ),
-                  const SizedBox(height: AppTheme.space16),
+                  const SizedBox(height: AppTheme.space12),
                   _RoleCard(
                     icon: Icons.drive_eta_rounded,
                     title: 'I want to offer rides (Driver)',
@@ -78,9 +88,9 @@ class _SignupRoleScreenState extends State<SignupRoleScreen> {
                     selected: _selectedRole == 'driver',
                     onTap: () => _selectRole('driver'),
                   ),
-                  const SizedBox(height: AppTheme.space16),
+                  const SizedBox(height: AppTheme.space12),
                   _RoleCard(
-                    icon: Icons.people_alt_outlined,
+                    icon: Icons.people_alt_rounded,
                     title: 'I want to ride and offer rides (Both)',
                     description: 'Find rides and offer rides after driver verification.',
                     selected: _selectedRole == 'both',
@@ -115,38 +125,89 @@ class _RoleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      color: selected ? AppColors.softSurface : AppColors.background,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-        side: BorderSide(
-          color: selected ? AppColors.primary : AppColors.accent,
-          width: selected ? 2 : 1,
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.softSurface : AppColors.sand.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.accent,
+            width: selected ? 2 : 1,
+          ),
         ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppTheme.space16),
-          child: Row(
-            children: [
-              Icon(icon, size: 36, color: AppColors.primary),
-              const SizedBox(width: AppTheme.space16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: AppTheme.space8),
-                    Text(description,
-                        style: Theme.of(context).textTheme.bodyMedium),
-                  ],
-                ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(AppTheme.space16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.primary : AppColors.sand,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 26,
+                      color: selected ? AppColors.gold : AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: AppTheme.space16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          description,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textHint,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected ? AppColors.primary : Colors.transparent,
+                      border: Border.all(
+                        color: selected ? AppColors.primary : AppColors.accent,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: selected
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: AppColors.onPrimary,
+                          )
+                        : null,
+                  ),
+                ],
               ),
-              const Icon(Icons.chevron_right_rounded),
-            ],
+            ),
           ),
         ),
       ),

@@ -5,6 +5,7 @@ import '../data/profile_repository.dart';
 import '../data/ride_repository.dart';
 import '../data/supabase_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/brand_decor.dart';
 
 /// Splash screen showing the app logo, name, and tagline with a subtle
 /// fade and scale animation before navigating to the first screen.
@@ -72,97 +73,108 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return Scaffold(
+      backgroundColor: AppColors.primaryDark,
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
             colors: [
-              AppColors.primary,
               AppColors.secondary,
+              AppColors.primary,
+              AppColors.primaryDark,
             ],
           ),
         ),
-        child: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.horizontalPadding,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Spacer(),
-                FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Logo placeholder
-                        Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            color: AppColors.onPrimary.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color: AppColors.onPrimary.withValues(alpha: 0.35),
-                              width: 1.5,
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.directions_car_rounded,
-                            size: 52,
-                            color: AppColors.onPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          AppTheme.appName,
-                          style: textTheme.headlineMedium?.copyWith(
-                            fontSize: 34,
-                            color: AppColors.onPrimary,
-                            letterSpacing: -0.8,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          AppTheme.appTagline,
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodyMedium?.copyWith(
-                            fontSize: 15,
-                            color: AppColors.onPrimary.withValues(alpha: 0.9),
-                          ),
-                        ),
-                      ],
-                    ),
+        child: Column(
+          children: [
+            Expanded(
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.horizontalPadding,
                   ),
-                ),
-                const Spacer(),
-                FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: Text(
-                      'Carpooling across Pakistan',
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontSize: 13,
-                        color: AppColors.onPrimary.withValues(alpha: 0.85),
+                  child: Column(
+                    children: [
+                      const Spacer(flex: 3),
+                      FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: ScaleTransition(
+                          scale: _scaleAnimation,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const HummrahLogoMark(size: 104),
+                              const SizedBox(height: 28),
+                              const HummrahWordmark(fontSize: 44),
+                              const SizedBox(height: 14),
+                              const Text(
+                                'ہمراہ',
+                                textDirection: TextDirection.rtl,
+                                style: TextStyle(
+                                  fontSize: 30,
+                                  color: AppColors.gold,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                AppTheme.appTagline,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  color:
+                                      AppColors.onPrimary.withValues(alpha: 0.9),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'مل کر سفر کریں، ایندھن بچائیں',
+                                textAlign: TextAlign.center,
+                                textDirection: TextDirection.rtl,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color:
+                                      AppColors.onPrimary.withValues(alpha: 0.85),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+                      const Spacer(flex: 2),
+                      FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: const Text(
+                          'CARPOOLING ACROSS PAKISTAN  ·  پاکستان بھر میں ہمسفر',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            letterSpacing: 1.2,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.gold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+            FadeTransition(
+              opacity: _fadeAnimation,
+              child: SkylineSilhouette(
+                height: 170,
+                color: AppColors.onPrimary.withValues(alpha: 0.1),
+              ),
+            ),
+            const TruckArtBorder(height: 16),
+          ],
         ),
       ),
-    ),
     );
   }
 }

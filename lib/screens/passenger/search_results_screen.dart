@@ -5,6 +5,7 @@ import '../../utils/formatters.dart';
 import '../../data/ride_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/brand_decor.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/loading_skeleton.dart';
 import '../../widgets/ride_card.dart';
@@ -75,64 +76,51 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          AppStrings.searchResults,
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => Navigator.maybePop(context),
+        ),
+        toolbarHeight: 64,
+        title: const BilingualTitle(
+          title: AppStrings.searchResults,
+          urdu: 'دستیاب سواریاں',
         ),
       ),
       body: SafeArea(
         child: Column(
           children: [
-            // Active filter summary bar
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.symmetric(
-                horizontal: AppTheme.horizontalPadding,
-                vertical: AppTheme.space8,
-              ),
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: AppTheme.space16,
-                vertical: AppTheme.space12,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.softSurface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.accent),
-              ),
-              child: Row(
+            // Active filter pills (reflect the current search criteria)
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTheme.horizontalPadding,
+                ),
                 children: [
-                  const Icon(
-                    Icons.filter_list_rounded,
-                    size: 18,
-                    color: AppColors.primary,
+                  _FilterPill(
+                    label: _buildSummary(),
+                    icon: Icons.check_rounded,
+                    selected: true,
                   ),
-                  const SizedBox(width: AppTheme.space8),
-                  Expanded(
-                    child: Text(
-                      _buildSummary(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
+                  if (widget.womenOnly) ...[
+                    const SizedBox(width: 8),
+                    const _FilterPill(
+                      label: 'Women-only',
+                      icon: Icons.check_rounded,
+                      selected: true,
                     ),
-                  ),
-                  Text(
-                    _isLoading ? '...' : '${results.length} found',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  _FilterPill(
+                    label: _isLoading ? '...' : '${results.length} found',
+                    selected: false,
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: AppTheme.space8),
             Expanded(
               child: _isLoading
                   ? const RideListSkeleton()
@@ -188,6 +176,51 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({
+    required this.label,
+    required this.selected,
+    this.icon,
+  });
+
+  final String label;
+  final bool selected;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.onPrimary : AppColors.textPrimary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? AppColors.primary : AppColors.softSurface,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: selected ? AppColors.primary : AppColors.accent,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 15, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
+          ),
+        ],
       ),
     );
   }

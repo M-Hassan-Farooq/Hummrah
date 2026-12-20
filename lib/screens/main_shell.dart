@@ -9,6 +9,7 @@ import '../data/ride_repository.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/brand_decor.dart';
 import '../widgets/no_internet_banner.dart';
 import '../widgets/unread_badge.dart';
 import 'driver/offer_ride_screen.dart';
@@ -106,56 +107,182 @@ class _MainShellState extends State<MainShell> {
           ),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: _selectTab,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.background,
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: AppColors.textHint,
-        selectedFontSize: 12,
-        unselectedFontSize: 11,
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
-        elevation: 8,
-        items: [
-          BottomNavigationBarItem(
-            icon: _TabBadgeIcon(
-              icon: Icons.home_outlined,
-              count: homeBadgeCount,
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: AppColors.softSurface,
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
             ),
-            activeIcon: _TabBadgeIcon(
-              icon: Icons.home_rounded,
-              count: homeBadgeCount,
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const BuntingStrip(height: 6),
+              SizedBox(
+                height: 66,
+                child: Row(
+                  children: [
+                    _NavItem(
+                      icon: Icons.home_outlined,
+                      activeIcon: Icons.home_rounded,
+                      label: AppStrings.navHome,
+                      count: homeBadgeCount,
+                      selected: _currentIndex == 0,
+                      onTap: () => _selectTab(0),
+                    ),
+                    _NavItem(
+                      icon: Icons.search_rounded,
+                      activeIcon: Icons.saved_search_rounded,
+                      label: AppStrings.navFindRide,
+                      selected: _currentIndex == 1,
+                      onTap: () => _selectTab(1),
+                    ),
+                    _CenterNavButton(
+                      label: AppStrings.navOfferRide,
+                      selected: _currentIndex == 2,
+                      onTap: () => _selectTab(2),
+                    ),
+                    _NavItem(
+                      icon: Icons.chat_bubble_outline_rounded,
+                      activeIcon: Icons.chat_bubble_rounded,
+                      label: AppStrings.navMessages,
+                      count: totalUnread,
+                      selected: _currentIndex == 3,
+                      onTap: () => _selectTab(3),
+                    ),
+                    _NavItem(
+                      icon: Icons.person_outline_rounded,
+                      activeIcon: Icons.person_rounded,
+                      label: AppStrings.navProfile,
+                      selected: _currentIndex == 4,
+                      onTap: () => _selectTab(4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.count = 0,
+  });
+
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.primary : AppColors.textHint;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        excludeSemantics: true,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 36,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.greenTint : Colors.transparent,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: _TabBadgeIcon(
+                  icon: selected ? activeIcon : icon,
+                  count: count,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CenterNavButton extends StatelessWidget {
+  const _CenterNavButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        excludeSemantics: true,
+        child: Center(
+          child: Material(
+            color: AppColors.gold,
+            shape: CircleBorder(
+              side: BorderSide(
+                color: selected ? AppColors.primary : AppColors.softSurface,
+                width: 3,
+              ),
             ),
-            label: AppStrings.navHome,
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.search_rounded),
-            activeIcon: Icon(Icons.saved_search_rounded),
-            label: AppStrings.navFindRide,
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.add_circle_outline_rounded),
-            activeIcon: Icon(Icons.add_circle_rounded),
-            label: AppStrings.navOfferRide,
-          ),
-          BottomNavigationBarItem(
-            icon: _TabBadgeIcon(
-              icon: Icons.chat_bubble_outline_rounded,
-              count: totalUnread,
+            elevation: 3,
+            shadowColor: AppColors.gold.withValues(alpha: 0.5),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: const SizedBox(
+                width: 54,
+                height: 54,
+                child: Icon(
+                  Icons.add_road_rounded,
+                  color: AppColors.primaryDark,
+                  size: 26,
+                ),
+              ),
             ),
-            activeIcon: _TabBadgeIcon(
-              icon: Icons.chat_bubble_rounded,
-              count: totalUnread,
-            ),
-            label: AppStrings.navMessages,
           ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded),
-            activeIcon: Icon(Icons.person_rounded),
-            label: AppStrings.navProfile,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -165,17 +292,19 @@ class _TabBadgeIcon extends StatelessWidget {
   const _TabBadgeIcon({
     required this.icon,
     required this.count,
+    this.color,
   });
 
   final IconData icon;
   final int count;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Icon(icon),
+        Icon(icon, color: color, size: 24),
         if (count > 0)
           PositionedDirectional(
             end: -10,

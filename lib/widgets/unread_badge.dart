@@ -20,8 +20,9 @@ class UnreadBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.primary,
+        color: AppColors.maroon,
         borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: AppColors.softSurface, width: 1.5),
       ),
       child: Text(
         label,

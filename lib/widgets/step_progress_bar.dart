@@ -23,23 +23,27 @@ class StepProgressBar extends StatelessWidget {
           'Step $currentStep of $totalSteps',
           style: textTheme.bodyMedium?.copyWith(
             color: AppColors.primary,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
           ),
         ),
         const SizedBox(height: 8),
         Row(
           children: List.generate(totalSteps, (index) {
-            final isCompletedOrCurrent = index < currentStep;
+            final isCompleted = index < currentStep - 1;
+            final isCurrent = index == currentStep - 1;
             return Expanded(
               child: Container(
-                height: 6,
+                height: 5,
                 margin: EdgeInsets.only(
-                  right: index < totalSteps - 1 ? 8 : 0,
+                  right: index < totalSteps - 1 ? 6 : 0,
                 ),
                 decoration: BoxDecoration(
-                  color: isCompletedOrCurrent
+                  color: isCompleted
                       ? AppColors.primary
-                      : AppColors.accent.withValues(alpha: 0.45),
+                      : isCurrent
+                          ? AppColors.gold
+                          : AppColors.accent,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),

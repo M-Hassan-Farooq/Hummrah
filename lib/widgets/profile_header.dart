@@ -32,23 +32,30 @@ class ProfileHeader extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              CircleAvatar(
-                radius: 44,
-                backgroundColor: AppColors.primary,
-                backgroundImage:
-                    hasPhoto ? FileImage(File(user.photoPath!)) : null,
-                child: hasPhoto
-                    ? null
-                    : Text(
-                        user.name.isNotEmpty
-                            ? user.name[0].toUpperCase()
-                            : '?',
-                        style: const TextStyle(
-                          color: AppColors.onPrimary,
-                          fontSize: 34,
-                          fontWeight: FontWeight.w700,
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: const BoxDecoration(
+                  color: AppColors.gold,
+                  shape: BoxShape.circle,
+                ),
+                child: CircleAvatar(
+                  radius: 46,
+                  backgroundColor: AppColors.primary,
+                  backgroundImage:
+                      hasPhoto ? FileImage(File(user.photoPath!)) : null,
+                  child: hasPhoto
+                      ? null
+                      : Text(
+                          user.name.isNotEmpty
+                              ? user.name[0].toUpperCase()
+                              : '?',
+                          style: const TextStyle(
+                            color: AppColors.onPrimary,
+                            fontSize: 36,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
+                ),
               ),
               if (showCameraBadge)
                 Positioned(
@@ -58,7 +65,7 @@ class ProfileHeader extends StatelessWidget {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: AppColors.secondary,
+                      color: AppColors.gold,
                       shape: BoxShape.circle,
                       border: Border.all(color: AppColors.background, width: 2),
                     ),
@@ -82,8 +89,8 @@ class ProfileHeader extends StatelessWidget {
             Text(
               user.name,
               style: const TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.w700,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
@@ -97,7 +104,7 @@ class ProfileHeader extends StatelessWidget {
             const Icon(
               Icons.star_rounded,
               size: 18,
-              color: AppColors.primary,
+              color: AppColors.gold,
             ),
             const SizedBox(width: 4),
             Text(
