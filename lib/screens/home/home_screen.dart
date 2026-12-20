@@ -45,12 +45,6 @@ class HomeScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Assalam-o-Alaikum,',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textHint,
-                        ),
-                      ),
                       const SizedBox(height: 2),
                       Text(
                         userName,
