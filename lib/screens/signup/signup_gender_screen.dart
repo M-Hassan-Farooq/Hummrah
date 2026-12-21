@@ -14,8 +14,10 @@ class SignupGenderScreen extends StatefulWidget {
 }
 
 class _SignupGenderScreenState extends State<SignupGenderScreen> {
-  static const _options = ['Female', 'Male', 'Non-binary', 'Prefer not to say'];
-  late String? _gender = widget.signupData.gender;
+  static const _options = ['Male', 'Female'];
+  late String? _gender = _options.contains(widget.signupData.gender)
+      ? widget.signupData.gender
+      : null;
 
   void _continue() {
     if (_gender == null) return;

@@ -309,6 +309,7 @@ class RideRepository extends ChangeNotifier {
     required int pricePerSeat,
     String notes = '',
     bool womenOnly = false,
+    String routePolyline = '',
   }) async {
     if ((_currentUser.role != UserRole.driver &&
             _currentUser.role != UserRole.both) ||
@@ -327,6 +328,7 @@ class RideRepository extends ChangeNotifier {
       notes: notes.trim(),
       status: RideStatus.upcoming,
       womenOnly: womenOnly,
+      routePolyline: routePolyline,
     );
     if (SupabaseService.isConfigured &&
         SupabaseService.currentAuthUser != null) {

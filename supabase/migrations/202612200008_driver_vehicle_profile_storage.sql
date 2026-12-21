@@ -366,7 +366,7 @@ on conflict (id) do update
 set public = false,
     file_size_limit = excluded.file_size_limit;
 
-alter table storage.objects enable row level security;
+-- Supabase manages RLS on storage.objects; do not ALTER the managed table here.
 
 drop policy if exists "Users can view their own license files" on storage.objects;
 drop policy if exists "Users can upload their own license files" on storage.objects;

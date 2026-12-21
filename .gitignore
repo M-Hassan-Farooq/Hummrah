@@ -53,6 +53,7 @@ android/app/release/
 *.jks
 *.keystore
 key.properties
+ios/Flutter/MapsApiKey.xcconfig
 
 # iOS
 ios/Pods/

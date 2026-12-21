@@ -22,6 +22,7 @@ class Ride {
     this.notes = '',
     this.status = RideStatus.upcoming,
     this.womenOnly = false,
+    this.routePolyline = '',
   });
 
   final String id;
@@ -35,6 +36,7 @@ class Ride {
   final String notes;
   RideStatus status;
   final bool womenOnly;
+  final String routePolyline;
 
   bool get isFull => seatsLeft <= 0;
 
@@ -56,6 +58,7 @@ class Ride {
       notes: (json['notes'] as String?) ?? '',
       status: parsedStatus,
       womenOnly: (json['women_only'] as bool?) ?? false,
+      routePolyline: (json['route_polyline'] as String?) ?? '',
     );
   }
 
@@ -70,5 +73,6 @@ class Ride {
         'notes': notes,
         'status': status.name,
         'women_only': womenOnly,
+        if (routePolyline.isNotEmpty) 'route_polyline': routePolyline,
       };
 }

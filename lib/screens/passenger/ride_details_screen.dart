@@ -16,6 +16,8 @@ import '../../widgets/confirm_dialog.dart';
 import '../../widgets/dismiss_keyboard.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/map_placeholder.dart';
+import '../../models/ride_route.dart';
+import '../../widgets/ride_route_map.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/verified_badge.dart';
@@ -231,8 +233,17 @@ class _RideDetailsScreenState extends State<RideDetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Route placeholder map
-              MapPlaceholder(from: ride.from, to: ride.to, height: 185),
+              // Show the driver's saved road route when the ride has one.
+              if (ride.routePolyline.isEmpty)
+                MapPlaceholder(from: ride.from, to: ride.to, height: 185)
+              else
+                RideRouteMap(
+                  route: RideRoute(
+                    encodedPolyline: ride.routePolyline,
+                    distanceMeters: 0,
+                  ),
+                  height: 185,
+                ),
               const SizedBox(height: 16),
 
               // Active ride banner with Share Trip & SOS

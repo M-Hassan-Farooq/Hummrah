@@ -254,7 +254,7 @@ class _SignupSuccessScreenState extends State<SignupSuccessScreen> {
                   const SizedBox(height: AppTheme.space8),
                   Text(
                     _needsEmailConfirmation
-                        ? 'We sent a confirmation link to ${widget.signupData.email}. Confirm your email before logging in.'
+                        ? 'We sent a confirmation link to ${widget.signupData.email}. Confirm your email to activate your account. You can continue to the app now.'
                         : _accountReady && _isDriver
                             ? 'Verification pending. Your driver account is waiting for review.'
                             : _accountReady
@@ -273,12 +273,8 @@ class _SignupSuccessScreenState extends State<SignupSuccessScreen> {
                     ),
                     const SizedBox(height: AppTheme.space8),
                     PrimaryButton(
-                      text: 'Go to login',
-                      onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                        context,
-                        '/login',
-                        (_) => false,
-                      ),
+                      text: 'Continue to app',
+                      onPressed: _goHome,
                     ),
                   ] else if (_accountReady) ...[
                     const SizedBox(height: AppTheme.space24),

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../data/connectivity_service.dart';
 import '../../utils/formatters.dart';
 import '../../data/profile_repository.dart';
 import '../../data/ride_repository.dart';
+import '../../data/ride_route_service.dart';
 import '../../l10n/app_strings.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_snackbar.dart';
@@ -12,11 +14,14 @@ import '../../widgets/custom_text_field.dart';
 import '../../widgets/dismiss_keyboard.dart';
 import '../../widgets/map_placeholder.dart';
 import '../../widgets/primary_button.dart';
+import '../../widgets/ride_route_map.dart';
 import '../../data/supabase_service.dart';
 import '../../models/driver_license_submission.dart';
+import '../../models/ride_route.dart';
 import '../../models/user.dart';
 import '../profile/vehicle_details_screen.dart';
 import '../profile/driver_license_screen.dart';
+import 'pick_ride_location_screen.dart';
 import 'my_rides_screen.dart';
 
 /// Driver form for posting a new carpool ride.
@@ -48,6 +53,66 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
   bool _womenOnly = false;
   bool _isSubmitting = false;
   bool _isSavingLicense = false;
+  bool _isLoadingRoute = false;
+  RideRoute? _route;
+  LatLng? _fromPoint;
+  LatLng? _toPoint;
+
+  Future<void> _pickLocation({required bool isOrigin}) async {
+    final point = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute<LatLng>(
+        builder: (_) => PickRideLocationScreen(
+          title: isOrigin ? 'Choose starting point' : 'Choose destination',
+        ),
+      ),
+    );
+    if (point == null || !mounted) return;
+    setState(() {
+      if (isOrigin) {
+        _fromPoint = point;
+        _fromController.text =
+            'Map pin (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)})';
+      } else {
+        _toPoint = point;
+        _toController.text =
+            'Map pin (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)})';
+      }
+      _route = null;
+    });
+  }
+
+  Future<void> _previewRoute() async {
+    final from = _fromController.text.trim();
+    final to = _toController.text.trim();
+    if (from.isEmpty || to.isEmpty) {
+      AppSnackbar.showError(context, 'Enter both locations to preview the route.');
+      return;
+    }
+    setState(() => _isLoadingRoute = true);
+    try {
+      final route = await RideRouteService.calculate(
+        from,
+        to,
+        fromPoint: _fromPoint,
+        toPoint: _toPoint,
+      );
+      if (mounted) {
+        setState(() {
+          _route = route;
+          if (_fromPoint != null && route.fromLabel != null) {
+            _fromController.text = route.fromLabel!;
+          }
+          if (_toPoint != null && route.toLabel != null) {
+            _toController.text = route.toLabel!;
+          }
+        });
+      }
+    } catch (error) {
+      if (mounted) AppSnackbar.showError(context, 'Could not load route: $error');
+    } finally {
+      if (mounted) setState(() => _isLoadingRoute = false);
+    }
+  }
 
   String _extension(String path) {
     final dot = path.lastIndexOf('.');
@@ -143,6 +208,10 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
     if (!isFormValid || _selectedDate == null || _selectedTime == null) {
       return;
     }
+    if (_route == null) {
+      AppSnackbar.showError(context, 'Preview the map route before posting.');
+      return;
+    }
 
     if (context.read<ConnectivityService>().isOffline) {
       AppSnackbar.showError(context, AppStrings.offlineActionBlocked);
@@ -172,6 +241,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
           pricePerSeat: price,
           notes: _notesController.text.trim(),
           womenOnly: _womenOnly,
+          routePolyline: _route!.encodedPolyline,
         );
     } catch (e) {
       if (!mounted) return;
@@ -194,6 +264,9 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
       _showDateError = false;
       _showTimeError = false;
       _womenOnly = false;
+      _route = null;
+      _fromPoint = null;
+      _toPoint = null;
     });
 
     AppSnackbar.showSuccess(context, AppStrings.ridePostedSuccess);
@@ -358,10 +431,12 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // Route preview card
-                            MapPlaceholder(
-                              from: _fromController.text,
-                              to: _toController.text,
-                            ),
+                            _route == null
+                                ? MapPlaceholder(
+                                    from: _fromController.text,
+                                    to: _toController.text,
+                                  )
+                                : RideRouteMap(route: _route!),
                             const SizedBox(height: AppTheme.space24),
 
                             // Start location
@@ -374,13 +449,24 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                               prefixIcon: Icons.radio_button_checked_rounded,
                               textCapitalization: TextCapitalization.words,
                               textInputAction: TextInputAction.next,
-                              onChanged: (_) => setState(() {}),
+                              onChanged: (_) => setState(() {
+                                _route = null;
+                                _fromPoint = null;
+                              }),
                               validator: (value) {
                                 if ((value ?? '').trim().isEmpty) {
                                   return 'Please enter a start location';
                                 }
                                 return null;
                               },
+                            ),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton.icon(
+                                onPressed: () => _pickLocation(isOrigin: true),
+                                icon: const Icon(Icons.map_outlined),
+                                label: const Text('Choose starting point on map'),
+                              ),
                             ),
                             const SizedBox(height: AppTheme.space16),
 
@@ -394,13 +480,36 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                               prefixIcon: Icons.location_on_rounded,
                               textCapitalization: TextCapitalization.words,
                               textInputAction: TextInputAction.next,
-                              onChanged: (_) => setState(() {}),
+                              onChanged: (_) => setState(() {
+                                _route = null;
+                                _toPoint = null;
+                              }),
                               validator: (value) {
                                 if ((value ?? '').trim().isEmpty) {
                                   return 'Please enter a destination';
                                 }
                                 return null;
                               },
+                            ),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton.icon(
+                                onPressed: () => _pickLocation(isOrigin: false),
+                                icon: const Icon(Icons.map_outlined),
+                                label: const Text('Choose destination on map'),
+                              ),
+                            ),
+                            const SizedBox(height: AppTheme.space16),
+                            OutlinedButton.icon(
+                              onPressed: _isLoadingRoute ? null : _previewRoute,
+                              icon: _isLoadingRoute
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.route_rounded),
+                              label: Text(_route == null ? 'Preview route on map' : 'Update route preview'),
                             ),
                             const SizedBox(height: AppTheme.space16),
 
