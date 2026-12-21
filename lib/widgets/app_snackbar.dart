@@ -34,6 +34,8 @@ class AppSnackbar {
       icon: Icons.error_outline_rounded,
       backgroundColor: AppColors.error,
       foregroundColor: AppColors.onPrimary,
+      maxLines: 5,
+      duration: const Duration(seconds: 8),
       actionLabel: actionLabel,
       onAction: onAction,
     );
@@ -62,6 +64,8 @@ class AppSnackbar {
     required IconData icon,
     required Color backgroundColor,
     required Color foregroundColor,
+    int maxLines = 2,
+    Duration? duration,
     String? actionLabel,
     VoidCallback? onAction,
   }) {
@@ -78,16 +82,22 @@ class AppSnackbar {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppTheme.borderRadius),
           ),
-          duration: Duration(seconds: actionLabel != null ? 4 : 3),
+          duration: duration ?? Duration(seconds: actionLabel != null ? 4 : 3),
           content: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: foregroundColor, size: 20),
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(icon, color: foregroundColor, size: 20),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   message,
-                  maxLines: 2,
+                  maxLines: maxLines,
                   overflow: TextOverflow.ellipsis,
+                  softWrap: true,
                   style: TextStyle(
                     color: foregroundColor,
                     fontSize: 13,

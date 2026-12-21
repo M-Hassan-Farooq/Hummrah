@@ -9,12 +9,37 @@ const json = (status: number, body: Record<string, unknown>) =>
 serve(async (request) => {
   if (request.method !== "POST") return json(405, { error: "Method not allowed" });
   try {
-    const { from, to, origin: pickedOrigin, destination: pickedDestination } = await request.json();
+    const body = await request.json();
+    const { from, to, origin: pickedOrigin, destination: pickedDestination } = body;
+    const apiKey = Deno.env.get("GOOGLE_MAPS_SERVER_API_KEY");
+    if (!apiKey) return json(500, { error: "Google Maps route service is not configured." });
+
+    const reverseGeocode = async (point: { latitude: number; longitude: number }) => {
+      const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+      url.searchParams.set("latlng", `${point.latitude},${point.longitude}`);
+      url.searchParams.set("key", apiKey);
+      const response = await fetch(url);
+      const data = await response.json();
+      const label = data.results?.[0]?.formatted_address as string | undefined;
+      if (!response.ok || data.status !== "OK" || !label) {
+        const status = data.status ?? `HTTP ${response.status}`;
+        const reason = data.error_message ? `: ${data.error_message}` : "";
+        throw new Error(`Google reverse geocoding returned ${status}${reason}`);
+      }
+      return label;
+    };
+
+    if (body.action === "reverse-geocode") {
+      const point = body.point;
+      if (typeof point?.latitude !== "number" || typeof point?.longitude !== "number") {
+        return json(400, { error: "A valid map location is required." });
+      }
+      return json(200, { label: await reverseGeocode(point) });
+    }
+
     if (typeof from !== "string" || typeof to !== "string" || !from.trim() || !to.trim()) {
       return json(400, { error: "Origin and destination are required." });
     }
-    const apiKey = Deno.env.get("GOOGLE_MAPS_SERVER_API_KEY");
-    if (!apiKey) return json(500, { error: "Google Maps route service is not configured." });
 
     const geocode = async (address: string) => {
       const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
@@ -24,7 +49,12 @@ serve(async (request) => {
       const data = await response.json();
       const location = data.results?.[0]?.geometry?.location;
       if (!response.ok || data.status !== "OK" || !location) {
-        throw new Error(`Could not locate: ${address}`);
+        const status = data.status ?? `HTTP ${response.status}`;
+        const reason = data.error_message ? `: ${data.error_message}` : "";
+        if (status !== "ZERO_RESULTS") {
+          throw new Error(`Google Geocoding API returned ${status}${reason}`);
+        }
+        throw new Error(`No Google Maps result for "${address}". Try adding the country or a more specific area.`);
       }
       return { latitude: location.lat, longitude: location.lng };
     };
@@ -35,14 +65,6 @@ serve(async (request) => {
     const destination = pickedDestination?.latitude != null && pickedDestination?.longitude != null
       ? { latitude: Number(pickedDestination.latitude), longitude: Number(pickedDestination.longitude) }
       : await geocode(to);
-    const reverseGeocode = async (point: { latitude: number; longitude: number }) => {
-      const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-      url.searchParams.set("latlng", `${point.latitude},${point.longitude}`);
-      url.searchParams.set("key", apiKey);
-      const response = await fetch(url);
-      const data = await response.json();
-      return data.results?.[0]?.formatted_address as string | undefined;
-    };
     const routeResponse = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
       method: "POST",
       headers: {

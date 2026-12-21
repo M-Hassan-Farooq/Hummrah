@@ -51,6 +51,8 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
   bool _showDateError = false;
   bool _showTimeError = false;
   bool _womenOnly = false;
+  bool _fromNeedsManualLabel = false;
+  bool _toNeedsManualLabel = false;
   bool _isSubmitting = false;
   bool _isSavingLicense = false;
   bool _isLoadingRoute = false;
@@ -67,15 +69,46 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
       ),
     );
     if (point == null || !mounted) return;
+    try {
+      final label = await RideRouteService.labelForPoint(point);
+      if (!mounted) return;
+      _applyPickedLocation(point, label, isOrigin: isOrigin);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (isOrigin) {
+          _fromPoint = point;
+          _fromController.clear();
+          _fromNeedsManualLabel = true;
+        } else {
+          _toPoint = point;
+          _toController.clear();
+          _toNeedsManualLabel = true;
+        }
+        _route = null;
+      });
+      (isOrigin ? _fromFocus : _toFocus).requestFocus();
+      AppSnackbar.showError(
+        context,
+        'Name this map pin: enter a nearby place or area in the focused field.',
+      );
+    }
+  }
+
+  void _applyPickedLocation(
+    LatLng point,
+    String label, {
+    required bool isOrigin,
+  }) {
     setState(() {
       if (isOrigin) {
         _fromPoint = point;
-        _fromController.text =
-            'Map pin (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)})';
+        _fromController.text = label;
+        _fromNeedsManualLabel = false;
       } else {
         _toPoint = point;
-        _toController.text =
-            'Map pin (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)})';
+        _toController.text = label;
+        _toNeedsManualLabel = false;
       }
       _route = null;
     });
@@ -208,11 +241,6 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
     if (!isFormValid || _selectedDate == null || _selectedTime == null) {
       return;
     }
-    if (_route == null) {
-      AppSnackbar.showError(context, 'Preview the map route before posting.');
-      return;
-    }
-
     if (context.read<ConnectivityService>().isOffline) {
       AppSnackbar.showError(context, AppStrings.offlineActionBlocked);
       return;
@@ -241,7 +269,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
           pricePerSeat: price,
           notes: _notesController.text.trim(),
           womenOnly: _womenOnly,
-          routePolyline: _route!.encodedPolyline,
+          routePolyline: _route?.encodedPolyline ?? '',
         );
     } catch (e) {
       if (!mounted) return;
@@ -452,6 +480,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                               onChanged: (_) => setState(() {
                                 _route = null;
                                 _fromPoint = null;
+                                _fromNeedsManualLabel = false;
                               }),
                               validator: (value) {
                                 if ((value ?? '').trim().isEmpty) {
@@ -460,6 +489,14 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                                 return null;
                               },
                             ),
+                            if (_fromNeedsManualLabel)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(start: 12, top: 4),
+                                child: Text(
+                                  'Enter a nearby place or area name for this map pin.',
+                                  style: TextStyle(color: AppColors.error, fontSize: 12),
+                                ),
+                              ),
                             Align(
                               alignment: AlignmentDirectional.centerStart,
                               child: TextButton.icon(
@@ -483,6 +520,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                               onChanged: (_) => setState(() {
                                 _route = null;
                                 _toPoint = null;
+                                _toNeedsManualLabel = false;
                               }),
                               validator: (value) {
                                 if ((value ?? '').trim().isEmpty) {
@@ -491,6 +529,14 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                                 return null;
                               },
                             ),
+                            if (_toNeedsManualLabel)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(start: 12, top: 4),
+                                child: Text(
+                                  'Enter a nearby place or area name for this map pin.',
+                                  style: TextStyle(color: AppColors.error, fontSize: 12),
+                                ),
+                              ),
                             Align(
                               alignment: AlignmentDirectional.centerStart,
                               child: TextButton.icon(

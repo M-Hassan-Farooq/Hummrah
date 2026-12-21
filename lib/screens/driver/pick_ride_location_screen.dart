@@ -53,7 +53,7 @@ class _PickRideLocationScreenState extends State<PickRideLocationScreen> {
                 onPressed: _selected == null
                     ? null
                     : () => Navigator.of(context).pop(_selected),
-                icon: const Icon(Icons.check_location_alt_rounded),
+                icon: const Icon(Icons.check_rounded),
                 label: const Text('Use this location'),
               ),
             ),
