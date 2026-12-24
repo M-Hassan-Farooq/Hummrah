@@ -34,9 +34,6 @@ class _LoginScreenState extends State<LoginScreen> {
     r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
   );
 
-  // Matches Pakistani mobile numbers: 03XXXXXXXXX, +923XXXXXXXXX, or 923XXXXXXXXX
-  static final _pkPhoneRegex = RegExp(r'^(?:\+92|92|0)3\d{9}$');
-
   @override
   void dispose() {
     _identifierController.dispose();
@@ -46,18 +43,14 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  String? _validateEmailOrPhone(String? value) {
+  String? _validateEmail(String? value) {
     final trimmed = value?.trim() ?? '';
     if (trimmed.isEmpty) {
-      return 'Please enter your email or phone number';
+      return 'Please enter your email address';
     }
 
-    final normalizedPhone = trimmed.replaceAll(RegExp(r'[\s-]'), '');
-    final isValidEmail = _emailRegex.hasMatch(trimmed);
-    final isValidPhone = _pkPhoneRegex.hasMatch(normalizedPhone);
-
-    if (!isValidEmail && !isValidPhone) {
-      return 'Enter a valid email or phone (e.g. 0300 1234567)';
+    if (!_emailRegex.hasMatch(trimmed)) {
+      return 'Enter a valid email address';
     }
     return null;
   }
@@ -86,14 +79,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (SupabaseService.isConfigured) {
       final identifier = _identifierController.text.trim();
-      if (!identifier.contains('@')) {
-        setState(() => _isSubmitting = false);
-        AppSnackbar.showError(
-          context,
-          'Please log in with your email address.',
-        );
-        return;
-      }
       try {
         await SupabaseService.signInWithEmail(
           email: identifier,
@@ -210,23 +195,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(height: AppTheme.space12),
-                        Text(
-                          AppStrings.loginSubtitle,
-                          style: textTheme.bodyMedium?.copyWith(
-                            fontSize: 15,
-                            color: AppColors.textHint,
-                          ),
-                        ),
                         const SizedBox(height: AppTheme.space24),
 
-                        // Email or Phone
+                        // Email
                         CustomTextField(
                           controller: _identifierController,
                           focusNode: _identifierFocus,
                           nextFocusNode: _passwordFocus,
-                          label: AppStrings.emailOrPhoneLabel,
-                          hint: AppStrings.emailOrPhoneHint,
+                          label: AppStrings.emailLabel,
+                          hint: AppStrings.emailHint,
                           prefixIcon: Icons.person_outline_rounded,
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
@@ -234,7 +211,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             AutofillHints.username,
                             AutofillHints.email,
                           ],
-                          validator: _validateEmailOrPhone,
+                          validator: _validateEmail,
                         ),
                         const SizedBox(height: AppTheme.space16),
 

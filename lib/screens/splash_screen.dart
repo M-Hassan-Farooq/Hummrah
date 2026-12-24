@@ -7,8 +7,7 @@ import '../data/supabase_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_decor.dart';
 
-/// Splash screen showing the app logo, name, and tagline with a subtle
-/// fade and scale animation before navigating to the first screen.
+/// Splash screen showing the app logo, name, and tagline before navigation.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -16,35 +15,12 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _animationController;
-  late final Animation<double> _fadeAnimation;
-  late final Animation<double> _scaleAnimation;
+class _SplashScreenState extends State<SplashScreen> {
   Timer? _navigationTimer;
 
   @override
   void initState() {
     super.initState();
-
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-
-    _fadeAnimation = CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeOut,
-    );
-
-    _scaleAnimation = Tween<double>(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeOutBack,
-      ),
-    );
-
-    _animationController.forward();
 
     // Auto-navigate to Home if signed in, otherwise start with signup.
     _navigationTimer = Timer(const Duration(milliseconds: 2500), () async {
@@ -67,7 +43,6 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void dispose() {
     _navigationTimer?.cancel();
-    _animationController.dispose();
     super.dispose();
   }
 
@@ -99,11 +74,7 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Column(
                     children: [
                       const Spacer(flex: 3),
-                      FadeTransition(
-                        opacity: _fadeAnimation,
-                        child: ScaleTransition(
-                          scale: _scaleAnimation,
-                          child: Column(
+                      Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const HummrahLogoMark(size: 104),
@@ -141,13 +112,9 @@ class _SplashScreenState extends State<SplashScreen>
                                 ),
                               ),
                             ],
-                          ),
-                        ),
                       ),
                       const Spacer(flex: 2),
-                      FadeTransition(
-                        opacity: _fadeAnimation,
-                        child: const Text(
+                      const Text(
                           'CARPOOLING ACROSS PAKISTAN  ·  پاکستان بھر میں ہمسفر',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -156,7 +123,6 @@ class _SplashScreenState extends State<SplashScreen>
                             fontWeight: FontWeight.w700,
                             color: AppColors.gold,
                           ),
-                        ),
                       ),
                       const SizedBox(height: 16),
                     ],
@@ -164,12 +130,9 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
               ),
             ),
-            FadeTransition(
-              opacity: _fadeAnimation,
-              child: SkylineSilhouette(
+            SkylineSilhouette(
                 height: 170,
                 color: AppColors.onPrimary.withValues(alpha: 0.1),
-              ),
             ),
             const TruckArtBorder(height: 16),
           ],

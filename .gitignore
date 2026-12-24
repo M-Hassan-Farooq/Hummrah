@@ -93,3 +93,11 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+docs/dart_widget_inventory.md
+docs/dart_widget_inventory.pdf
+docs/part_1_accounts_and_driver_verification.md
+docs/part_1_accounts_and_driver_verification.pdf
+docs/part_2_rides_and_bookings.md
+docs/part_2_rides_and_bookings.pdf
+docs/part_3_communication_safety_and_shell.md
+docs/part_3_communication_safety_and_shell.pdf

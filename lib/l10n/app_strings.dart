@@ -46,10 +46,8 @@ class AppStrings {
 
   // Auth & Signup
   static const String welcomeBack = 'Welcome back';
-  static const String loginSubtitle =
-      'Log in to Hummrah to post or join a ride.';
-  static const String emailOrPhoneLabel = 'Email or Phone Number';
-  static const String emailOrPhoneHint = 'name@email.com or 0300 1234567';
+  static const String emailLabel = 'Email Address';
+  static const String emailHint = 'name@email.com';
   static const String passwordLabel = 'Password';
   static const String passwordHint = 'Enter your password';
   static const String forgotPassword = 'Forgot password?';
